@@ -27,6 +27,10 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Setup GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -53,18 +57,19 @@ jobs:
             bun install --no-progress
           fi
 
-      - name: Build production bundle
-        run: npm run build
-
-      - name: Prepare SPA fallback and custom domain
+      - name: Build production bundle for GitHub Pages repo URL
         run: |
-          cp dist/index.html dist/404.html
-          if [ -f CNAME ] && [ ! -f dist/CNAME ]; then
-            cp CNAME dist/CNAME
+          RAW_BASE="${{ steps.pages.outputs.base_path }}"
+          if [ -z "$RAW_BASE" ] || [ "$RAW_BASE" = "/" ]; then
+            export VITE_BASE_PATH="/"
+          else
+            export VITE_BASE_PATH="${RAW_BASE%/}/"
           fi
+          echo "Building with VITE_BASE_PATH=$VITE_BASE_PATH"
+          npm run build
 
-      - name: Setup GitHub Pages
-        uses: actions/configure-pages@v5
+      - name: Add SPA fallback for sub-pages (/english)
+        run: cp dist/index.html dist/404.html
 
       - name: Upload built site artifact
         uses: actions/upload-pages-artifact@v3

@@ -33,6 +33,7 @@ import {
   isEnglishReviewLessonId,
   isEnglishReviewPassed,
 } from '../data/englishCurriculum';
+import { HOME_URL } from '../utils/basePath';
 import { playClickSound, speakEnglish, stopSpeech } from '../utils/sound';
 import { BrandLogo } from './BrandLogo';
 import { EnglishLessonPlayer } from './EnglishLessonPlayer';
@@ -252,7 +253,7 @@ export function EnglishLabPage({ onBackToMain, onOpenLegal }: EnglishLabPageProp
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           <a
-            href="/"
+            href={HOME_URL}
             onClick={(e) => {
               e.preventDefault();
               stopSpeech();
@@ -308,7 +309,7 @@ export function EnglishLabPage({ onBackToMain, onOpenLegal }: EnglishLabPageProp
               )}
             </button>
             <a
-              href="/"
+              href={HOME_URL}
               onClick={(e) => {
                 e.preventDefault();
                 stopSpeech();
@@ -834,7 +835,7 @@ export function EnglishLabPage({ onBackToMain, onOpenLegal }: EnglishLabPageProp
           </div>
           <div className="flex items-center gap-5 font-semibold">
             <a
-              href="/"
+              href={HOME_URL}
               onClick={(e) => {
                 e.preventDefault();
                 stopSpeech();

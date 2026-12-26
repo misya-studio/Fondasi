@@ -1,4 +1,5 @@
 import { ChildAvatarColor } from '../types/math';
+import { withBase } from './basePath';
 import { getAvatarColorMeta, getChildInitials } from './children';
 
 export type ReportCardFormat = 'feed' | 'story';
@@ -364,7 +365,7 @@ export async function generateReportCardBlob(data: ReportCardData): Promise<Blob
   const bodyFont = '"Plus Jakarta Sans", system-ui, sans-serif';
 
   const photoImg = await loadImageSafe(data.photoDataUrl);
-  const logoImg = await loadImageSafe('/rintik-logo-mark.png');
+  const logoImg = await loadImageSafe(withBase('rintik-logo-mark.png'));
 
   // Soft Instagrammable gradient backdrop
   const bg = ctx.createLinearGradient(0, 0, width, height);

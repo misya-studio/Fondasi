@@ -1,3 +1,5 @@
+import { withBase } from '../utils/basePath';
+
 interface BrandLogoProps {
   /** Compact inline layout for headers/sidebars, or stacked emblem for login/splash screens. */
   variant?: 'inline' | 'stacked';
@@ -23,7 +25,7 @@ export function BrandLogo({
     return (
       <div className={`flex flex-col items-center text-center gap-2 ${className}`}>
         <img
-          src="/rintik-logo-mark.png"
+          src={withBase('rintik-logo-mark.png')}
           alt={`Logo ${label}`}
           className={`${imgSize} object-contain select-none`}
         />
@@ -49,7 +51,7 @@ export function BrandLogo({
   return (
     <span className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 ${className}`}>
       <img
-        src="/rintik-logo-mark.png"
+        src={withBase('rintik-logo-mark.png')}
         alt=""
         aria-hidden="true"
         className={`${imgSize} object-contain shrink-0 select-none`}

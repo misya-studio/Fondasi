@@ -1,14 +1,15 @@
 import { BadgeDefinition, ItemKind, ShapeColor, ShapeKind } from '../types/math';
+import { withBase } from '../utils/basePath';
 
 export const APP_IMAGES = {
-  taroCheer: '/src/assets/images/mascot_koko_cheer_1798129739917.jpg',
-  kokoStar: '/src/assets/images/mascot_koko_star_1798129740618.jpg',
-  trackTka: '/src/assets/images/track_tka_garden_1798129741985.jpg',
-  trackTkb: '/src/assets/images/track_tkb_shapes_1798129739912.jpg',
-  trackSd1: '/src/assets/images/track_sd1_explorer_1798129740772.jpg',
-  heroLanding: '/src/assets/images/hero_landing_kids_1798179810580.jpg',
-  landingReading: '/src/assets/images/landing_reading_preview_1798179809760.jpg',
-  landingIqro: '/src/assets/images/landing_iqro_preview_1798179810689.jpg',
+  taroCheer: withBase('src/assets/images/mascot_koko_cheer_1798129739917.jpg'),
+  kokoStar: withBase('src/assets/images/mascot_koko_star_1798129740618.jpg'),
+  trackTka: withBase('src/assets/images/track_tka_garden_1798129741985.jpg'),
+  trackTkb: withBase('src/assets/images/track_tkb_shapes_1798129739912.jpg'),
+  trackSd1: withBase('src/assets/images/track_sd1_explorer_1798129740772.jpg'),
+  heroLanding: withBase('src/assets/images/hero_landing_kids_1798179810580.jpg'),
+  landingReading: withBase('src/assets/images/landing_reading_preview_1798179809760.jpg'),
+  landingIqro: withBase('src/assets/images/landing_iqro_preview_1798179810689.jpg'),
 } as const;
 
 export const ITEM_LABELS_ID: Record<ItemKind, string> = {

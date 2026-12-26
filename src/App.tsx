@@ -60,6 +60,7 @@ import {
   isMathUnitUnlocked,
   isPhonicsLessonUnlocked,
 } from './utils/access';
+import { ENGLISH_URL, HOME_URL, isEnglishPathname } from './utils/basePath';
 import { getAvatarColorMeta, getChildInitials, normalizeProgress } from './utils/children';
 import {
   getIqroSequentialLockReason,
@@ -207,7 +208,7 @@ export default function App() {
   const [isStandaloneApp] = useState<boolean>(() => isInstalledPWA());
   const [isEnglishRoute, setIsEnglishRoute] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
-    return window.location.pathname.startsWith('/english');
+    return isEnglishPathname(window.location.pathname);
   });
   const [showLanding, setShowLanding] = useState<boolean>(() => !isInstalledPWA());
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -247,7 +248,7 @@ export default function App() {
   // Keep /english sub-page synced with browser back/forward buttons
   useEffect(() => {
     const handlePopState = () => {
-      setIsEnglishRoute(window.location.pathname.startsWith('/english'));
+      setIsEnglishRoute(isEnglishPathname(window.location.pathname));
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
@@ -255,8 +256,8 @@ export default function App() {
 
   const handleOpenEnglish = () => {
     playClickSound(progress.soundEnabled);
-    if (window.location.pathname !== '/english') {
-      window.history.pushState({}, '', '/english');
+    if (!isEnglishPathname(window.location.pathname)) {
+      window.history.pushState({}, '', ENGLISH_URL);
     }
     setIsEnglishRoute(true);
     window.scrollTo({ top: 0 });
@@ -264,8 +265,8 @@ export default function App() {
 
   const handleCloseEnglish = () => {
     playClickSound(progress.soundEnabled);
-    if (window.location.pathname.startsWith('/english')) {
-      window.history.pushState({}, '', '/');
+    if (isEnglishPathname(window.location.pathname)) {
+      window.history.pushState({}, '', HOME_URL);
     }
     setIsEnglishRoute(false);
     window.scrollTo({ top: 0 });
@@ -972,7 +973,7 @@ export default function App() {
           <ConnectionRefreshButton variant="sidebar" />
           <PWAInstallButton variant="sidebar" />
           <a
-            href="/english"
+            href={ENGLISH_URL}
             onClick={(e) => {
               e.preventDefault();
               handleOpenEnglish();

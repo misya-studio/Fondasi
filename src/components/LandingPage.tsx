@@ -25,6 +25,7 @@ import {
   SINGLE_MODULE_PACKAGES,
 } from '../data/packages';
 import { NavTab } from '../types/math';
+import { ENGLISH_URL } from '../utils/basePath';
 import { BrandLogo } from './BrandLogo';
 import { IqroArabicIcon } from './IqroArabicIcon';
 import { PackageOrderModal } from './PackageOrderModal';
@@ -947,7 +948,7 @@ export function LandingPage({
             </div>
 
             <a
-              href="/english"
+              href={ENGLISH_URL}
               onClick={(e) => {
                 e.preventDefault();
                 onOpenEnglish();
@@ -983,7 +984,7 @@ export function LandingPage({
               Paket
             </a>
             <a
-              href="/english"
+              href={ENGLISH_URL}
               onClick={(e) => {
                 e.preventDefault();
                 onOpenEnglish();

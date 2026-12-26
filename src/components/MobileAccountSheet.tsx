@@ -17,6 +17,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { UserProgress } from '../types/math';
 import { getSubscriptionBadge } from '../utils/access';
+import { ENGLISH_URL } from '../utils/basePath';
 import { getAvatarColorMeta, getChildInitials } from '../utils/children';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -340,7 +341,7 @@ export function MobileAccountSheet({
 
           {onOpenEnglish && (
             <a
-              href="/english"
+              href={ENGLISH_URL}
               onClick={(e) => {
                 e.preventDefault();
                 onClose();

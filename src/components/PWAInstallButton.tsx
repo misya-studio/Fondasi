@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
+import { withBase } from '../utils/basePath';
 
 interface PWAInstallButtonProps {
   variant?: 'default' | 'sidebar' | 'row' | 'hero' | 'banner';
@@ -63,7 +64,7 @@ export function PWAInstallButton({
       <div className="bg-sky-50 border border-sky-200 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 min-w-0">
           <img
-            src="/pwa-192x192.png"
+            src={withBase('pwa-192x192.png')}
             alt="Ikon Rintik Lab"
             className="w-9 h-9 rounded-xl shrink-0 border border-sky-200 bg-white"
           />
@@ -137,7 +138,7 @@ export function PWAInstallButton({
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
                 <img
-                  src="/pwa-192x192.png"
+                  src={withBase('pwa-192x192.png')}
                   alt="Ikon Rintik Lab"
                   className="w-11 h-11 rounded-2xl border border-slate-200 shrink-0"
                 />
