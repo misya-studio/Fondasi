@@ -64,6 +64,16 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidAppLinks(data) {
+      return data.keys().hasAll(['englishUrl', 'englishEnabled', 'updatedAt']) &&
+        data.keys().hasOnly(['englishUrl', 'englishEnabled', 'updatedAt']) &&
+        data.englishUrl is string &&
+        data.englishUrl.size() <= 300 &&
+        (data.englishUrl == '' || data.englishUrl.matches('^https://[^\\s]+$')) &&
+        data.englishEnabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidProgressData(p) {
       return p is map &&
         p.keys().hasOnly([
@@ -193,19 +203,33 @@ service cloud.firestore {
 
     // ==================== /settings/{settingId} ====================
     match /settings/{settingId} {
-      allow get: if isVerified() && isValidId(settingId) && settingId == 'app';
+      allow get: if isValidId(settingId) && (
+        (settingId == 'app' && isVerified()) ||
+        (settingId == 'links')
+      );
       allow list: if false;
       allow create: if isAdmin() &&
         isValidId(settingId) &&
-        settingId == 'app' &&
-        isValidAppSettings(incoming()) &&
-        incoming().updatedAt == request.time;
+        incoming().updatedAt == request.time &&
+        (
+          (settingId == 'app' && isValidAppSettings(incoming())) ||
+          (settingId == 'links' && isValidAppLinks(incoming()))
+        );
       allow update: if isAdmin() &&
         isValidId(settingId) &&
-        settingId == 'app' &&
-        isValidAppSettings(incoming()) &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['defaultMaxDevices', 'updatedAt']);
+        (
+          (
+            settingId == 'app' &&
+            isValidAppSettings(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['defaultMaxDevices', 'updatedAt'])
+          ) ||
+          (
+            settingId == 'links' &&
+            isValidAppLinks(incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['englishUrl', 'englishEnabled', 'updatedAt'])
+          )
+        );
       allow delete: if false;
     }
 

@@ -223,6 +223,29 @@
         }
       },
       "required": ["defaultMaxDevices", "updatedAt"]
+    },
+    "AppLinks": {
+      "title": "AppLinks",
+      "description": "Public non-PII shortcut URLs managed by admin for companion Rintik : Lab applications (e.g., Bahasa Inggris).",
+      "type": "object",
+      "properties": {
+        "englishUrl": {
+          "type": "string",
+          "description": "External HTTPS URL pointing to the separate Rintik Lab Bahasa Inggris repository/site (empty when unset).",
+          "maxLength": 300,
+          "pattern": "^($|https://[^\\s]+)$"
+        },
+        "englishEnabled": {
+          "type": "boolean",
+          "description": "Whether to display the Bahasa Inggris shortcut on the landing page and app menu."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest shortcut configuration update."
+        }
+      },
+      "required": ["englishUrl", "englishEnabled", "updatedAt"]
     }
   },
   "firestore": {
@@ -244,7 +267,7 @@
     },
     "/settings/{settingId}": {
       "schema": { "$ref": "#/entities/AppSettings" },
-      "description": "Global app settings document ('app') containing default device limit; readable by signed-in users, writable only by admin."
+      "description": "Global app settings documents: 'app' (verified-read device limit) and 'links' (public non-PII shortcut URLs). Writable only by admin."
     }
   }
 }

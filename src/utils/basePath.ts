@@ -10,15 +10,3 @@ export function withBase(path: string): string {
 }
 
 export const HOME_URL = BASE_URL;
-export const ENGLISH_URL = withBase('english');
-
-/** Check whether a browser pathname refers to the /english sub-page under any base path. */
-export function isEnglishPathname(pathname: string): boolean {
-  const normalized = pathname.replace(/\/+$/, '') || '/';
-  const baseNoTrail = BASE_URL.replace(/\/+$/, '');
-  const relative =
-    baseNoTrail && normalized.startsWith(baseNoTrail)
-      ? normalized.slice(baseNoTrail.length)
-      : normalized;
-  return relative === '/english' || relative.startsWith('/english/');
-}

@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { usePWAInstall } from '../hooks/usePWAInstall';
-import { withBase } from '../utils/basePath';
+import { HOME_URL, withBase } from '../utils/basePath';
 
 interface PWAInstallButtonProps {
   variant?: 'default' | 'sidebar' | 'row' | 'hero' | 'banner';
@@ -48,7 +48,7 @@ export function PWAInstallButton({
   };
 
   const handleCopyLink = async () => {
-    const url = typeof window !== 'undefined' ? window.location.origin : '';
+    const url = typeof window !== 'undefined' ? `${window.location.origin}${HOME_URL}` : '';
     if (!url) return;
     try {
       await navigator.clipboard.writeText(url);
@@ -229,30 +229,32 @@ export function PWAInstallButton({
                 </ol>
               </div>
             ) : (
-              <ol className="space-y-2.5 text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-2xl p-4">
-                <li className="flex items-start gap-2.5">
-                  <span className="font-display font-bold text-sky-700 shrink-0">1.</span>
-                  <span>
-                    Buka Rintik Lab di <strong>Google Chrome</strong>, lalu ketuk menu{' '}
-                    <strong className="inline-flex items-center gap-0.5">
-                      titik tiga <MoreVertical className="w-3.5 h-3.5" />
-                    </strong>{' '}
-                    di pojok kanan atas.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="font-display font-bold text-sky-700 shrink-0">2.</span>
-                  <span>
-                    Pilih <strong>Install aplikasi</strong> atau <strong>Tambahkan ke layar utama</strong>.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <span className="font-display font-bold text-sky-700 shrink-0">3.</span>
-                  <span>
-                    Ketuk <strong>Install</strong>. Ikon Rintik Lab langsung siap dibuka seperti aplikasi Android biasa.
-                  </span>
-                </li>
-              </ol>
+              <div className="space-y-2.5">
+                <ol className="space-y-2.5 text-sm text-slate-700 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                  <li className="flex items-start gap-2.5">
+                    <span className="font-display font-bold text-sky-700 shrink-0">1.</span>
+                    <span>
+                      Buka link di <strong>Google Chrome</strong> (di HP atau tablet, jika mode desktop aktif cek juga ikon install di kanan bilah alamat).
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="font-display font-bold text-sky-700 shrink-0">2.</span>
+                    <span>
+                      Ketuk menu{' '}
+                      <strong className="inline-flex items-center gap-0.5">
+                        titik tiga <MoreVertical className="w-3.5 h-3.5" />
+                      </strong>{' '}
+                      lalu pilih <strong>Install aplikasi</strong> (hindari &ldquo;Buat pintasan&rdquo; agar ikon tidak ditempeli logo Chrome).
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <span className="font-display font-bold text-sky-700 shrink-0">3.</span>
+                    <span>
+                      Ketuk <strong>Install</strong> dan tunggu beberapa detik hingga ikon Rintik Lab muncul di layar utama.
+                    </span>
+                  </li>
+                </ol>
+              </div>
             )}
 
             <button

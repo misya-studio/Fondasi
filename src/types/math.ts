@@ -287,3 +287,9 @@ export interface AppSettings {
   defaultMaxDevices: number;
   updatedAt?: FirestoreTimestampLike | Date | null;
 }
+
+export interface AppLinks {
+  englishUrl: string;
+  englishEnabled: boolean;
+  updatedAt?: FirestoreTimestampLike | Date | null;
+}

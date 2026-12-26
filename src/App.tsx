@@ -3,6 +3,7 @@ import {
   BookOpen,
   Calculator,
   ClipboardCheck,
+  ExternalLink,
   Flame,
   Heart,
   Home,
@@ -23,7 +24,6 @@ import { BrandLogo } from './components/BrandLogo';
 import { ChildProfileModal } from './components/ChildProfileModal';
 import { ConnectionRefreshButton } from './components/ConnectionRefreshButton';
 import { DeviceLimitModal } from './components/DeviceLimitModal';
-import { EnglishLabPage } from './components/EnglishLabPage';
 import { IqroArabicIcon } from './components/IqroArabicIcon';
 import { IqroLessonPlayer } from './components/IqroLessonPlayer';
 import { IqroPanel } from './components/IqroPanel';
@@ -60,7 +60,7 @@ import {
   isMathUnitUnlocked,
   isPhonicsLessonUnlocked,
 } from './utils/access';
-import { ENGLISH_URL, HOME_URL, isEnglishPathname } from './utils/basePath';
+import { useEnglishShortcut } from './hooks/useEnglishShortcut';
 import { getAvatarColorMeta, getChildInitials, normalizeProgress } from './utils/children';
 import {
   getIqroSequentialLockReason,
@@ -205,11 +205,8 @@ export default function App() {
   const [iqroSession, setIqroSession] = useState<IqroLessonNode | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
+  const { englishUrl, applyLinks } = useEnglishShortcut();
   const [isStandaloneApp] = useState<boolean>(() => isInstalledPWA());
-  const [isEnglishRoute, setIsEnglishRoute] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    return isEnglishPathname(window.location.pathname);
-  });
   const [showLanding, setShowLanding] = useState<boolean>(() => !isInstalledPWA());
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showVerifyModal, setShowVerifyModal] = useState(false);
@@ -244,33 +241,6 @@ export default function App() {
     }
     prevVerifiedRef.current = isNowVerified;
   }, [user?.emailVerified]);
-
-  // Keep /english sub-page synced with browser back/forward buttons
-  useEffect(() => {
-    const handlePopState = () => {
-      setIsEnglishRoute(isEnglishPathname(window.location.pathname));
-    };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
-  }, []);
-
-  const handleOpenEnglish = () => {
-    playClickSound(progress.soundEnabled);
-    if (!isEnglishPathname(window.location.pathname)) {
-      window.history.pushState({}, '', ENGLISH_URL);
-    }
-    setIsEnglishRoute(true);
-    window.scrollTo({ top: 0 });
-  };
-
-  const handleCloseEnglish = () => {
-    playClickSound(progress.soundEnabled);
-    if (isEnglishPathname(window.location.pathname)) {
-      window.history.pushState({}, '', HOME_URL);
-    }
-    setIsEnglishRoute(false);
-    window.scrollTo({ top: 0 });
-  };
 
   // Ensure nobody stays inside the app without a verified account
   // (installed PWAs stay on the dedicated login/verify screen instead of landing page)
@@ -682,20 +652,6 @@ export default function App() {
     setActiveTab('path');
   };
 
-  // Separate standalone sub-page: Rintik Lab Bahasa Inggris (/english)
-  if (isEnglishRoute) {
-    return (
-      <>
-        <EnglishLabPage
-          onBackToMain={handleCloseEnglish}
-          onOpenLegal={(mode) => setLegalMode(mode)}
-        />
-        {legalMode && <LegalModal mode={legalMode} onClose={() => setLegalMode(null)} />}
-        <OfflineIndicator />
-      </>
-    );
-  }
-
   // Calm splash while restoring auth session inside installed PWA (prevents landing/login flash)
   if (isStandaloneApp && authLoading && !showLanding) {
     return (
@@ -786,7 +742,7 @@ export default function App() {
             }
           }}
           onOpenLegal={(mode) => setLegalMode(mode)}
-          onOpenEnglish={handleOpenEnglish}
+          englishUrl={englishUrl}
         />
         {showAuthModal && (
           <AuthModal
@@ -972,17 +928,20 @@ export default function App() {
         <div className="px-3 pt-4 border-t border-slate-100 space-y-2.5">
           <ConnectionRefreshButton variant="sidebar" />
           <PWAInstallButton variant="sidebar" />
-          <a
-            href={ENGLISH_URL}
-            onClick={(e) => {
-              e.preventDefault();
-              handleOpenEnglish();
-            }}
-            className="w-full flex items-center gap-2 text-xs font-semibold text-indigo-700 hover:text-indigo-900 transition-colors cursor-pointer"
-          >
-            <Languages className="w-3.5 h-3.5 shrink-0" />
-            <span>Rintik Lab B. Inggris</span>
-          </a>
+          {englishUrl && (
+            <a
+              href={englishUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full flex items-center justify-between gap-2 text-xs font-semibold text-indigo-700 hover:text-indigo-900 transition-colors"
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Languages className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Rintik Lab B. Inggris</span>
+              </span>
+              <ExternalLink className="w-3 h-3 shrink-0" />
+            </a>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -996,7 +955,7 @@ export default function App() {
             <span>Halaman Depan</span>
           </button>
           <div className="text-xs text-slate-400">
-            TK A · TK B · SD 1 · Membaca · Iqro · Inggris
+            TK A · TK B · SD 1 · Membaca · Iqro
           </div>
         </div>
       </aside>
@@ -1173,7 +1132,7 @@ export default function App() {
                 onResetProgress={() => setConfirmReset(true)}
               />
             )}
-            {activeTab === 'admin' && isAdmin && <AdminPanel />}
+            {activeTab === 'admin' && isAdmin && <AdminPanel onLinksUpdated={applyLinks} />}
           </main>
 
           <div className="hidden xl:block sticky top-7">
@@ -1324,7 +1283,7 @@ export default function App() {
             window.scrollTo({ top: 0 });
           }}
           onOpenLegal={(mode) => setLegalMode(mode)}
-          onOpenEnglish={handleOpenEnglish}
+          englishUrl={englishUrl}
         />
       )}
 

@@ -68,7 +68,7 @@ jobs:
           echo "Building with VITE_BASE_PATH=$VITE_BASE_PATH"
           npm run build
 
-      - name: Add SPA fallback for sub-pages (/english)
+      - name: Add SPA fallback (404.html)
         run: cp dist/index.html dist/404.html
 
       - name: Upload built site artifact

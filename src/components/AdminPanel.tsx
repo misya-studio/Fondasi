@@ -19,6 +19,8 @@ import {
   CheckCircle2,
   Crown,
   Download,
+  ExternalLink,
+  Languages,
   Loader2,
   RefreshCw,
   Search,
@@ -31,14 +33,19 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { AppSettings, DeviceSlot, SubscriptionPlan, SubscriptionStatus, UserProfile } from '../types/math';
+import { AppLinks, AppSettings, DeviceSlot, SubscriptionPlan, SubscriptionStatus, UserProfile } from '../types/math';
+import { isValidShortcutUrl, MAX_SHORTCUT_URL_LENGTH } from '../hooks/useEnglishShortcut';
 import { DEFAULT_MAX_DEVICES, getMaxChildren, getSubscriptionBadge } from '../utils/access';
 import { formatDeviceTimestamp } from '../utils/device';
 import { LogoOptionsGallery } from './LogoOptionsGallery';
 
 type StatusFilter = 'all' | 'active' | 'lifetime' | 'free' | 'revoked';
 
-export function AdminPanel() {
+interface AdminPanelProps {
+  onLinksUpdated?: (links: Pick<AppLinks, 'englishUrl' | 'englishEnabled'>) => void;
+}
+
+export function AdminPanel({ onLinksUpdated }: AdminPanelProps) {
   const { isAdmin } = useAuth();
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -62,6 +69,12 @@ export function AdminPanel() {
   const [applyingAllDevices, setApplyingAllDevices] = useState(false);
   const [confirmApplyAllDevices, setConfirmApplyAllDevices] = useState(false);
 
+  const [englishUrlDraft, setEnglishUrlDraft] = useState('');
+  const [englishEnabledDraft, setEnglishEnabledDraft] = useState(false);
+  const [savedEnglishUrl, setSavedEnglishUrl] = useState('');
+  const [savedEnglishEnabled, setSavedEnglishEnabled] = useState(false);
+  const [savingLinks, setSavingLinks] = useState(false);
+
   const loadSettings = useCallback(async () => {
     if (!isAdmin) return;
     try {
@@ -77,6 +90,21 @@ export function AdminPanel() {
       }
     } catch (err) {
       handleFirestoreError(err, OperationType.GET, 'settings/app');
+    }
+
+    try {
+      const linksSnap = await getDoc(doc(db, 'settings', 'links'));
+      if (linksSnap.exists()) {
+        const linksData = linksSnap.data() as Partial<AppLinks>;
+        const url = typeof linksData.englishUrl === 'string' ? linksData.englishUrl : '';
+        const enabled = Boolean(linksData.englishEnabled);
+        setSavedEnglishUrl(url);
+        setEnglishUrlDraft(url);
+        setSavedEnglishEnabled(enabled);
+        setEnglishEnabledDraft(enabled);
+      }
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, 'settings/links');
     }
   }, [isAdmin]);
 
@@ -217,6 +245,43 @@ export function AdminPanel() {
       showNotice('err', 'Gagal menyimpan pengaturan batas perangkat.');
     } finally {
       setSavingGlobalDevices(false);
+    }
+  };
+
+  const handleSaveEnglishShortcut = async () => {
+    const cleanedUrl = englishUrlDraft.trim();
+    if (!isValidShortcutUrl(cleanedUrl)) {
+      showNotice('err', 'URL harus diawali https:// tanpa spasi (maks. 300 karakter).');
+      return;
+    }
+    const nextEnabled = englishEnabledDraft && cleanedUrl.length > 0;
+    setSavingLinks(true);
+    try {
+      await setDoc(
+        doc(db, 'settings', 'links'),
+        {
+          englishUrl: cleanedUrl,
+          englishEnabled: nextEnabled,
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      setSavedEnglishUrl(cleanedUrl);
+      setEnglishUrlDraft(cleanedUrl);
+      setSavedEnglishEnabled(nextEnabled);
+      setEnglishEnabledDraft(nextEnabled);
+      onLinksUpdated?.({ englishUrl: cleanedUrl, englishEnabled: nextEnabled });
+      showNotice(
+        'ok',
+        nextEnabled
+          ? 'Pintasan Bahasa Inggris berhasil disimpan & ditampilkan.'
+          : 'Pintasan Bahasa Inggris disembunyikan.'
+      );
+    } catch (err) {
+      handleFirestoreError(err, OperationType.WRITE, 'settings/links');
+      showNotice('err', 'Gagal menyimpan pintasan Bahasa Inggris.');
+    } finally {
+      setSavingLinks(false);
     }
   };
 
@@ -581,6 +646,79 @@ export function AdminPanel() {
               </div>
             </div>
           )}
+        </div>
+
+        {/* External Shortcut Settings: Rintik Lab Bahasa Inggris */}
+        <div className="rounded-2xl border border-sky-200 bg-sky-50/50 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                <Languages className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h2 className="font-display font-bold text-sm text-slate-900">
+                  Pintasan Rintik Lab Bahasa Inggris
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Arahkan tombol pintasan ke repositori/situs Bahasa Inggris terpisah. Status:{' '}
+                  <span className="font-bold text-sky-700">
+                    {savedEnglishEnabled && savedEnglishUrl ? 'Aktif' : 'Disembunyikan'}
+                  </span>
+                  .
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2.5">
+            <input
+              type="url"
+              value={englishUrlDraft}
+              onChange={(e) => setEnglishUrlDraft(e.target.value)}
+              maxLength={MAX_SHORTCUT_URL_LENGTH}
+              placeholder="https://username.github.io/rintik-lab-english/"
+              className="w-full px-3.5 h-10 rounded-xl bg-white border border-sky-200 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-sky-500"
+            />
+            {englishUrlDraft.trim() && !isValidShortcutUrl(englishUrlDraft) && (
+              <p className="text-xs font-semibold text-rose-600">
+                Gunakan tautan lengkap yang diawali <strong>https://</strong> tanpa spasi.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={englishEnabledDraft}
+                  onChange={(e) => setEnglishEnabledDraft(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                />
+                <span>Tampilkan pintasan di halaman depan &amp; menu aplikasi</span>
+              </label>
+
+              <div className="flex items-center gap-2">
+                {savedEnglishUrl && isValidShortcutUrl(savedEnglishUrl) && (
+                  <a
+                    href={savedEnglishUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 h-9 rounded-xl bg-white hover:bg-sky-50 border border-sky-300 text-sky-700 text-xs font-bold whitespace-nowrap"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Cek Link
+                  </a>
+                )}
+                <button
+                  type="button"
+                  disabled={savingLinks || !isValidShortcutUrl(englishUrlDraft)}
+                  onClick={handleSaveEnglishShortcut}
+                  className="px-3.5 h-9 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5 whitespace-nowrap"
+                >
+                  {savingLinks && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  Simpan Pintasan
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Search & Filter */}

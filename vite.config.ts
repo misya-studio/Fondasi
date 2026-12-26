@@ -16,15 +16,6 @@ export default defineConfig(() => {
       tailwindcss(),
       VitePWA({
         registerType: 'autoUpdate',
-        includeAssets: [
-          'favicon.png',
-          'apple-touch-icon.png',
-          'icon.svg',
-          'rintik-logo-mark.png',
-          'pwa-192x192.png',
-          'pwa-512x512.png',
-          'pwa-maskable-512x512.png',
-        ],
         manifest: {
           id: base,
           name: 'Rintik Lab : Fondasi — Matematika, Membaca & Iqro',
@@ -34,7 +25,7 @@ export default defineConfig(() => {
           theme_color: '#0284C7',
           background_color: '#F6F9FC',
           display: 'standalone',
-          orientation: 'portrait-primary',
+          orientation: 'any',
           start_url: base,
           scope: base,
           lang: 'id',
@@ -61,6 +52,7 @@ export default defineConfig(() => {
         },
         workbox: {
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: ['**/assets/aistudio/**', '404.html'],
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           runtimeCaching: [
             {

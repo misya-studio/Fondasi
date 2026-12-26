@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Crown,
   Download,
+  ExternalLink,
   Languages,
   ShieldCheck,
   Users,
@@ -25,7 +26,6 @@ import {
   SINGLE_MODULE_PACKAGES,
 } from '../data/packages';
 import { NavTab } from '../types/math';
-import { ENGLISH_URL } from '../utils/basePath';
 import { BrandLogo } from './BrandLogo';
 import { IqroArabicIcon } from './IqroArabicIcon';
 import { PackageOrderModal } from './PackageOrderModal';
@@ -38,7 +38,7 @@ interface LandingPageProps {
   onEnterApp: (initialTab?: NavTab) => void;
   onOpenAuth: () => void;
   onOpenLegal: (mode: 'privacy' | 'terms') => void;
-  onOpenEnglish: () => void;
+  englishUrl?: string | null;
 }
 
 interface SafeImageProps {
@@ -115,7 +115,7 @@ export function LandingPage({
   onEnterApp,
   onOpenAuth,
   onOpenLegal,
-  onOpenEnglish,
+  englishUrl,
 }: LandingPageProps) {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
@@ -927,39 +927,39 @@ export function LandingPage({
           </div>
         </section>
 
-        {/* Sub-page Section: Rintik Lab Bahasa Inggris */}
-        <section id="bahasa-inggris" className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-20">
-          <div className="bg-white border border-indigo-200 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-            <div className="flex items-start gap-4">
-              <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
-                <Languages className="w-6 h-6" />
-              </div>
-              <div className="space-y-1">
-                <div className="text-xs font-semibold text-indigo-700">
-                  Aplikasi lain · Rintik : Lab
+        {/* External Shortcut Section: Rintik Lab Bahasa Inggris (managed in Admin Panel) */}
+        {englishUrl && (
+          <section id="bahasa-inggris" className="max-w-6xl mx-auto px-4 sm:px-6 pb-16 sm:pb-20">
+            <div className="bg-white border border-indigo-200 rounded-3xl p-6 sm:p-8 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+              <div className="flex items-start gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-700 flex items-center justify-center shrink-0">
+                  <Languages className="w-6 h-6" />
                 </div>
-                <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900">
-                  Rintik Lab Bahasa Inggris
-                </h2>
-                <p className="text-sm text-slate-600 max-w-xl leading-relaxed">
-                  Halaman belajar khusus kosakata harian, cara baca suara bahasa Inggris yang jelas, kamus suara, dan latihan berurutan dengan ujian penyegaran.
-                </p>
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-indigo-700">
+                    Aplikasi lain · Rintik : Lab
+                  </div>
+                  <h2 className="font-display font-bold text-xl sm:text-2xl text-slate-900">
+                    Rintik Lab Bahasa Inggris
+                  </h2>
+                  <p className="text-sm text-slate-600 max-w-xl leading-relaxed">
+                    Buka aplikasi terpisah Rintik Lab Bahasa Inggris untuk latihan kosakata harian, pengucapan suara, dan kuis interaktif.
+                  </p>
+                </div>
               </div>
-            </div>
 
-            <a
-              href={ENGLISH_URL}
-              onClick={(e) => {
-                e.preventDefault();
-                onOpenEnglish();
-              }}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 border-b-4 border-indigo-800 text-white font-display font-bold text-sm btn-tactile cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <span>Buka Bahasa Inggris</span>
-              <ArrowRight className="w-4 h-4" />
-            </a>
-          </div>
-        </section>
+              <a
+                href={englishUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-500 border-b-4 border-indigo-800 text-white font-display font-bold text-sm btn-tactile cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <span>Buka Bahasa Inggris</span>
+                <ExternalLink className="w-4 h-4" />
+              </a>
+            </div>
+          </section>
+        )}
       </main>
 
       {/* Quiet Footer */}
@@ -983,16 +983,17 @@ export function LandingPage({
             <a href="#paket" className="hover:text-slate-900 transition-colors whitespace-nowrap">
               Paket
             </a>
-            <a
-              href={ENGLISH_URL}
-              onClick={(e) => {
-                e.preventDefault();
-                onOpenEnglish();
-              }}
-              className="text-indigo-700 hover:text-indigo-900 transition-colors whitespace-nowrap cursor-pointer"
-            >
-              B. Inggris
-            </a>
+            {englishUrl && (
+              <a
+                href={englishUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-indigo-700 hover:text-indigo-900 transition-colors whitespace-nowrap"
+              >
+                <span>B. Inggris</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
+            )}
             <button
               type="button"
               onClick={() => onOpenLegal('privacy')}

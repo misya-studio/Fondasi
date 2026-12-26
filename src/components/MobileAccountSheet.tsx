@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Crown,
+  ExternalLink,
   Home,
   Languages,
   LogIn,
@@ -17,7 +18,6 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { UserProgress } from '../types/math';
 import { getSubscriptionBadge } from '../utils/access';
-import { ENGLISH_URL } from '../utils/basePath';
 import { getAvatarColorMeta, getChildInitials } from '../utils/children';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -32,7 +32,7 @@ interface MobileAccountSheetProps {
   onOpenPaywall: () => void;
   onOpenLanding: () => void;
   onOpenLegal: (mode: 'privacy' | 'terms') => void;
-  onOpenEnglish?: () => void;
+  englishUrl?: string | null;
 }
 
 export function MobileAccountSheet({
@@ -46,7 +46,7 @@ export function MobileAccountSheet({
   onOpenPaywall,
   onOpenLanding,
   onOpenLegal,
-  onOpenEnglish,
+  englishUrl,
 }: MobileAccountSheetProps) {
   const {
     user,
@@ -339,21 +339,19 @@ export function MobileAccountSheet({
 
           <PWAInstallButton variant="row" />
 
-          {onOpenEnglish && (
+          {englishUrl && (
             <a
-              href={ENGLISH_URL}
-              onClick={(e) => {
-                e.preventDefault();
-                onClose();
-                onOpenEnglish();
-              }}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-sm font-semibold text-indigo-800 cursor-pointer"
+              href={englishUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={onClose}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-sm font-semibold text-indigo-800"
             >
               <span className="flex items-center gap-2">
                 <Languages className="w-4 h-4 text-indigo-600" />
                 Rintik Lab Bahasa Inggris
               </span>
-              <span className="text-xs font-bold text-indigo-700">Buka</span>
+              <ExternalLink className="w-3.5 h-3.5 text-indigo-700" />
             </a>
           )}
         </div>
