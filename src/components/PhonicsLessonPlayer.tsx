@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { APP_IMAGES } from '../data/assets';
 import { PhonicsLessonNode, PhonicsQuestion } from '../data/phonicsCurriculum';
+import { triggerHaptic } from '../utils/haptics';
 import {
   playClickSound,
   playCorrectSound,
@@ -18,6 +19,8 @@ import {
   playTapPop,
   playWrongSound,
   speakIndonesian,
+  speakIndonesianBlend,
+  speakIndonesianSyllable,
   stopSpeech,
 } from '../utils/sound';
 import { SafeImage } from './SafeImage';
@@ -55,6 +58,19 @@ function shuffleArray<T>(items: T[]): T[] {
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
   return arr;
+}
+
+function speakPhonicsQuestion(q: PhonicsQuestion, enabled: boolean, rate?: number): void {
+  if (!enabled) return;
+  if (q.type === 'sound_match') {
+    speakIndonesianSyllable(q.soundLabel, true, rate ?? 0.84);
+    return;
+  }
+  if (q.type === 'blend_word') {
+    speakIndonesianBlend(q.parts, q.fullWord, true, rate ?? 0.86);
+    return;
+  }
+  speakIndonesian(q.speakText, true, rate ?? 0.86);
 }
 
 export function PhonicsLessonPlayer({
@@ -119,8 +135,8 @@ export function PhonicsLessonPlayer({
     setBuiltIndices([]);
     setBlendingIdx(null);
     if (currentQ && voiceEnabled && !finished) {
-      const rate = currentQ.type === 'sound_match' ? 0.78 : 0.86;
-      speakIndonesian(currentQ.speakText, true, rate);
+      const rate = currentQ.type === 'sound_match' ? 0.84 : 0.86;
+      speakPhonicsQuestion(currentQ, true, rate);
     }
     return () => {
       clearTimers();
@@ -150,10 +166,12 @@ export function PhonicsLessonPlayer({
     if (isCorrect) {
       setFeedback('correct');
       setCorrectCount((c) => c + 1);
+      triggerHaptic('success', soundEnabled);
       playCorrectSound(soundEnabled);
     } else {
       setFeedback('wrong');
       setWrongCount((w) => w + 1);
+      triggerHaptic('error', soundEnabled);
       playWrongSound(soundEnabled);
     }
   };
@@ -191,6 +209,7 @@ export function PhonicsLessonPlayer({
       const stars: 1 | 2 | 3 = wrongCount === 0 ? 3 : wrongCount <= 1 ? 2 : 1;
       const perfect = wrongCount === 0;
       setFinished(true);
+      triggerHaptic('celebrate', soundEnabled);
       playFanfare(soundEnabled);
       onComplete({
         xpEarned: lesson.xpReward + (perfect ? 5 : 0),
@@ -209,13 +228,13 @@ export function PhonicsLessonPlayer({
       const t = window.setTimeout(() => {
         setBlendingIdx(idx);
         playTapPop(idx, soundEnabled);
-        speakIndonesian(p, true, 0.72);
+        speakIndonesianSyllable(p, true, 0.82);
       }, idx * 580);
       timersRef.current.push(t);
     });
     const endT = window.setTimeout(() => {
       setBlendingIdx(null);
-      speakIndonesian(fullWord, true, 0.84);
+      speakIndonesian(fullWord.toLowerCase(), true, 0.88);
     }, parts.length * 580 + 220);
     timersRef.current.push(endT);
   };
@@ -240,7 +259,7 @@ export function PhonicsLessonPlayer({
     const totalXp = lesson.xpReward + (wrongCount === 0 ? 5 : 0);
 
     return (
-      <div className="min-h-screen bg-[#F6F9FC] flex items-center justify-center p-4 relative overflow-hidden">
+      <div className="min-h-[100dvh] bg-[#F6F9FC] flex items-center justify-center p-4 relative overflow-hidden">
         <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-around overflow-hidden h-64">
           {['#14B8A6', '#F43F5E', '#FACC15', '#0EA5E9', '#22C55E', '#F97316', '#14B8A6', '#F43F5E'].map(
             (color, i) => (
@@ -414,7 +433,7 @@ export function PhonicsLessonPlayer({
                 type="button"
                 onClick={() => {
                   playClickSound(soundEnabled);
-                  speakIndonesian(currentQ.speakText, true, 0.8);
+                  speakPhonicsQuestion(currentQ, true, 0.84);
                 }}
                 className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-teal-100 hover:bg-teal-200 border-b-2 sm:border-b-4 border-teal-300 text-teal-700 flex items-center justify-center shrink-0 btn-tactile cursor-pointer"
                 aria-label="Dengarkan soal"
@@ -440,7 +459,7 @@ export function PhonicsLessonPlayer({
                     type="button"
                     onClick={() => {
                       playTapPop(0, soundEnabled);
-                      speakIndonesian(currentQ.speakText, true, 0.72);
+                      speakIndonesianSyllable(currentQ.soundLabel, true, 0.82);
                     }}
                     className="w-16 h-16 sm:w-24 sm:h-24 rounded-2xl sm:rounded-3xl bg-teal-600 hover:bg-teal-500 border-b-4 sm:border-b-[6px] border-teal-800 text-white flex items-center justify-center btn-tactile cursor-pointer"
                     aria-label="Putar bunyi"
@@ -468,7 +487,7 @@ export function PhonicsLessonPlayer({
                         onClick={() => {
                           playTapPop(0, soundEnabled);
                           setSelectedChoice(opt.value);
-                          if (voiceEnabled) speakIndonesian(opt.label, true, 0.78);
+                          if (voiceEnabled) speakIndonesianSyllable(opt.label, true, 0.84);
                         }}
                         className={`py-3 sm:py-5 px-2 sm:px-3 rounded-2xl border-2 border-b-4 font-display font-bold text-2xl sm:text-3xl btn-tactile cursor-pointer ${
                           active
@@ -503,7 +522,7 @@ export function PhonicsLessonPlayer({
                               onClick={() => {
                                 setBlendingIdx(idx);
                                 playTapPop(idx, soundEnabled);
-                                speakIndonesian(part, true, 0.72);
+                                speakIndonesianSyllable(part, true, 0.82);
                                 const t = window.setTimeout(() => setBlendingIdx(null), 480);
                                 timersRef.current.push(t);
                               }}
@@ -543,7 +562,7 @@ export function PhonicsLessonPlayer({
                           onClick={() => {
                             playClickSound(soundEnabled);
                             setSelectedChoice(opt.value);
-                            if (voiceEnabled) speakIndonesian(opt.label, true, 0.85);
+                            if (voiceEnabled) speakIndonesian(opt.label.toLowerCase(), true, 0.88);
                           }}
                           className={`py-2.5 px-2.5 sm:py-4 sm:px-4 rounded-2xl border-2 border-b-4 font-display font-bold text-base sm:text-2xl btn-tactile cursor-pointer leading-snug ${
                             active
@@ -607,7 +626,7 @@ export function PhonicsLessonPlayer({
                           onClick={() => {
                             if (used || builtIndices.length >= currentQ.targetParts.length) return;
                             playTapPop(builtIndices.length, soundEnabled);
-                            if (voiceEnabled) speakIndonesian(chip, true, 0.75);
+                            if (voiceEnabled) speakIndonesianSyllable(chip, true, 0.82);
                             setBuiltIndices((prev) => [...prev, bankIdx]);
                           }}
                           className={`min-w-[50px] sm:min-w-[80px] px-3 sm:px-5 py-2 sm:py-3.5 rounded-xl sm:rounded-2xl border-2 border-b-4 font-display font-bold text-base sm:text-2xl transition-all btn-tactile cursor-pointer ${
@@ -663,7 +682,7 @@ export function PhonicsLessonPlayer({
                         onClick={() => {
                           playTapPop(0, soundEnabled);
                           setSelectedChoice(opt.value);
-                          if (voiceEnabled) speakIndonesian(opt.label, true, 0.78);
+                          if (voiceEnabled) speakIndonesianSyllable(opt.label, true, 0.84);
                         }}
                         className={`py-2.5 sm:py-4 px-2 sm:px-3 rounded-2xl border-2 border-b-4 font-display font-bold text-xl sm:text-3xl btn-tactile cursor-pointer ${
                           active
@@ -773,15 +792,20 @@ export function PhonicsLessonPlayer({
 
       {/* Bottom Interactive Feedback Dock */}
       <footer
-        className={`sticky bottom-0 z-20 border-t transition-colors duration-200 ${
+        className={`sticky bottom-0 z-20 border-t transition-colors duration-200 pb-safe-dock shadow-[0_-4px_20px_rgba(15,23,42,0.06)] ${
           feedback === 'correct'
             ? 'bg-emerald-50 border-emerald-200'
             : feedback === 'wrong'
             ? 'bg-rose-50 border-rose-200'
-            : 'bg-white border-slate-200'
+            : 'bg-white/95 backdrop-blur-md border-slate-200'
         }`}
       >
-        <div className="max-w-4xl mx-auto px-3.5 sm:px-4 py-2.5 sm:py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-4">
+        <div
+          key={feedback}
+          className={`max-w-4xl mx-auto px-3.5 sm:px-4 pt-2.5 sm:py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 sm:gap-4 ${
+            feedback !== 'idle' ? 'animate-dock-in' : ''
+          }`}
+        >
           {feedback === 'idle' ? (
             <>
               <div className="text-xs font-semibold text-slate-500 hidden sm:block">

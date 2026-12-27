@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { APP_IMAGES } from '../data/assets';
 import { IqroLessonNode, IqroQuestion } from '../data/iqroCurriculum';
+import { triggerHaptic } from '../utils/haptics';
 import {
   playClickSound,
   playCorrectSound,
@@ -107,10 +108,12 @@ export function IqroLessonPlayer({
     if (isCorrect) {
       setFeedback('correct');
       setCorrectCount((c) => c + 1);
+      triggerHaptic('success', soundEnabled);
       playCorrectSound(soundEnabled);
     } else {
       setFeedback('wrong');
       setWrongCount((w) => w + 1);
+      triggerHaptic('error', soundEnabled);
       playWrongSound(soundEnabled);
     }
   };
@@ -150,6 +153,7 @@ export function IqroLessonPlayer({
       const stars: 1 | 2 | 3 = accuracy >= 90 ? 3 : accuracy >= 70 ? 2 : 1;
       const xpEarned = lesson.xpReward + (perfect ? 5 : 0);
       setFinished(true);
+      triggerHaptic('celebrate', soundEnabled);
       playFanfare(soundEnabled);
       onComplete({ xpEarned, accuracy, perfect, stars });
     } else {
@@ -165,7 +169,7 @@ export function IqroLessonPlayer({
     const xpEarned = lesson.xpReward + (perfect ? 5 : 0);
 
     return (
-      <div className="min-h-screen bg-[#F6F9FC] flex items-center justify-center p-4">
+      <div className="min-h-[100dvh] bg-[#F6F9FC] flex items-center justify-center p-4">
         <div className="relative overflow-hidden bg-white border-2 border-emerald-200 rounded-3xl p-8 max-w-md w-full text-center space-y-5 shadow-sm animate-pop-in">
           <div className="pointer-events-none absolute inset-x-0 top-0 h-32 flex justify-around">
             {['#10B981', '#F59E0B', '#0D9488', '#38BDF8', '#34D399', '#FBBF24'].map((color, idx) => (
@@ -461,6 +465,7 @@ export function IqroLessonPlayer({
                       type="button"
                       disabled={feedback !== 'idle'}
                       onClick={() => {
+                        triggerHaptic('tap', soundEnabled);
                         playClickSound(soundEnabled);
                         setSelectedChoice(opt.value);
                         if (isArabicOption && voiceEnabled) {
@@ -495,15 +500,20 @@ export function IqroLessonPlayer({
 
       {/* Bottom Action & Feedback Dock */}
       <footer
-        className={`sticky bottom-0 z-20 border-t transition-colors duration-200 ${
+        className={`sticky bottom-0 z-20 border-t transition-colors duration-200 pb-safe-dock shadow-[0_-4px_20px_rgba(15,23,42,0.06)] ${
           feedback === 'correct'
             ? 'bg-emerald-50 border-emerald-200'
             : feedback === 'wrong'
             ? 'bg-amber-50 border-amber-200'
-            : 'bg-white border-slate-200'
+            : 'bg-white/95 backdrop-blur-md border-slate-200'
         }`}
       >
-        <div className="max-w-3xl mx-auto px-3.5 sm:px-4 py-2.5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+        <div
+          key={feedback}
+          className={`max-w-3xl mx-auto px-3.5 sm:px-4 pt-2.5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 ${
+            feedback !== 'idle' ? 'animate-dock-in' : ''
+          }`}
+        >
           {feedback === 'idle' ? (
             <>
               <div className="text-xs font-semibold text-slate-500 hidden sm:block">

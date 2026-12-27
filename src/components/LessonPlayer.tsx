@@ -19,6 +19,7 @@ import {
   QuestionVisual,
   TrackId,
 } from '../types/math';
+import { triggerHaptic } from '../utils/haptics';
 import {
   playClickSound,
   playCorrectSound,
@@ -283,11 +284,13 @@ export function LessonPlayer({
     if (isCorrect) {
       setFeedback('correct');
       setCorrectCount((c) => c + 1);
+      triggerHaptic('success', soundEnabled);
       playCorrectSound(soundEnabled);
     } else {
       setFeedback('wrong');
       setWrongCount((w) => w + 1);
       if (!isHeartRefill) onLoseHeart();
+      triggerHaptic('error', soundEnabled);
       playWrongSound(soundEnabled);
     }
   };
@@ -327,6 +330,7 @@ export function LessonPlayer({
       const stars: 1 | 2 | 3 = wrongCount === 0 ? 3 : wrongCount <= 1 ? 2 : 1;
       const perfect = wrongCount === 0;
       setFinished(true);
+      triggerHaptic('celebrate', soundEnabled);
       playFanfare(soundEnabled);
       onComplete({
         xpEarned: isHeartRefill ? 15 : xpReward + (perfect ? 5 : 0),
@@ -341,6 +345,7 @@ export function LessonPlayer({
 
   const handleTapObject = (i: number) => {
     if (feedback !== 'idle') return;
+    triggerHaptic('tap', soundEnabled);
     if (tappedIndices.includes(i)) {
       playTapPop(tappedIndices.indexOf(i), soundEnabled);
       return;
@@ -398,7 +403,7 @@ export function LessonPlayer({
     const totalXp = isHeartRefill ? 15 : xpReward + (wrongCount === 0 ? 5 : 0);
 
     return (
-      <div className="min-h-screen bg-[#F6F9FC] flex items-center justify-center p-4 relative overflow-hidden">
+      <div className="min-h-[100dvh] bg-[#F6F9FC] flex items-center justify-center p-4 relative overflow-hidden">
         {/* Confetti pieces */}
         <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-around overflow-hidden h-64">
           {['#FACC15', '#22C55E', '#0EA5E9', '#F97316', '#EC4899', '#A855F7', '#FACC15', '#22C55E'].map(
@@ -492,7 +497,7 @@ export function LessonPlayer({
   if (!currentQ) return null;
 
   return (
-    <div className="min-h-screen bg-[#F6F9FC] flex flex-col">
+    <div className="min-h-[100dvh] bg-[#F6F9FC] flex flex-col">
       {/* Slim Interactive Lesson Top Bar */}
       <header className="sticky top-0 z-20 bg-white border-b border-slate-200">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center gap-4">
@@ -706,6 +711,7 @@ export function LessonPlayer({
                             disabled={feedback !== 'idle' || isPreset}
                             onClick={() => {
                               if (isPreset) return;
+                              triggerHaptic('tap', soundEnabled);
                               if (filled) {
                                 setFrameCount((c) => Math.max(currentQ.preset, c - 1));
                                 playTapPop(0, soundEnabled);
@@ -1079,15 +1085,20 @@ export function LessonPlayer({
 
       {/* Bottom Interactive Feedback Dock (Duolingo/LingoDeer signature) */}
       <footer
-        className={`sticky bottom-0 z-20 border-t transition-colors duration-200 ${
+        className={`sticky bottom-0 z-20 border-t transition-colors duration-200 pb-safe-dock shadow-[0_-4px_20px_rgba(15,23,42,0.06)] ${
           feedback === 'correct'
             ? 'bg-emerald-50 border-emerald-200'
             : feedback === 'wrong'
             ? 'bg-rose-50 border-rose-200'
-            : 'bg-white border-slate-200'
+            : 'bg-white/95 backdrop-blur-md border-slate-200'
         }`}
       >
-        <div className="max-w-4xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+        <div
+          key={feedback}
+          className={`max-w-4xl mx-auto px-4 pt-3.5 sm:py-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 ${
+            feedback !== 'idle' ? 'animate-dock-in' : ''
+          }`}
+        >
           {feedback === 'idle' ? (
             <>
               <button

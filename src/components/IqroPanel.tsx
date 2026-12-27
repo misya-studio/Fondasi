@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Check,
@@ -38,6 +38,7 @@ import {
   isUnitPassedOrSkipped,
   REVIEW_PASS_ACCURACY,
 } from '../utils/progression';
+import { triggerHaptic } from '../utils/haptics';
 import { playClickSound, speakArabic } from '../utils/sound';
 import { PathConnector } from './PathConnector';
 import { SafeImage } from './SafeImage';
@@ -88,6 +89,16 @@ export function IqroPanel({
   const [focusedLessonId, setFocusedLessonId] = useState<string | null>(null);
   const [harakat, setHarakat] = useState<HarakatMode>('fathah');
   const [activeLetter, setActiveLetter] = useState<HijaiyahEntry>(HIJAIYAH_LETTERS[0]);
+  const [speakingLetterId, setSpeakingLetterId] = useState<string | null>(null);
+  const speakPulseTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (speakPulseTimerRef.current !== null) {
+        window.clearTimeout(speakPulseTimerRef.current);
+      }
+    };
+  }, []);
 
   const completedIqro = iqroProgress.completedLessons ?? {};
   const allIqroLessons = getAllIqroLessons();
@@ -107,16 +118,25 @@ export function IqroPanel({
   const visibleUnits = activeVolumeStat.units;
   const activeLessons = activeVolumeStat.lessons;
   let currentActiveId: string | null = null;
+  let currentActiveIqroLesson: IqroLessonNode | null = null;
+  let currentActiveIqroUnit: (typeof visibleUnits)[number] | null = null;
   for (const unit of visibleUnits) {
     if (isUnitPassedOrSkipped(IQRO_UNITS, unit.id, completedIqro)) continue;
     const firstIncomplete = unit.lessons.find((l) => !completedIqro[l.id]);
     if (firstIncomplete) {
       currentActiveId = firstIncomplete.id;
+      currentActiveIqroLesson = firstIncomplete;
+      currentActiveIqroUnit = unit;
       break;
     }
     currentActiveId = getUnitReviewId(unit.id);
+    currentActiveIqroLesson = buildIqroUnitReviewLesson(unit);
+    currentActiveIqroUnit = unit;
     break;
   }
+  const quickIqroIsReview = currentActiveIqroLesson
+    ? isReviewLessonId(currentActiveIqroLesson.id)
+    : false;
 
   const activeVolumeUnlocked = isIqroVolumeUnlocked(selectedVolume, hasFullAccess);
   const firstActiveVolumeUnit = visibleUnits[0];
@@ -134,10 +154,26 @@ export function IqroPanel({
   const lessonIndexMap = new Map<string, number>();
   activeLessons.forEach((l, i) => lessonIndexMap.set(l.id, i));
 
-  const getHarakatDisplay = (entry: HijaiyahEntry) => {
-    if (harakat === 'kasrah') return { ar: entry.kasrah, lat: entry.kasrahLatin };
-    if (harakat === 'dhammah') return { ar: entry.dhammah, lat: entry.dhammahLatin };
+  const getHarakatDisplay = (entry: HijaiyahEntry, modeOverride: HarakatMode = harakat) => {
+    if (modeOverride === 'kasrah') return { ar: entry.kasrah, lat: entry.kasrahLatin };
+    if (modeOverride === 'dhammah') return { ar: entry.dhammah, lat: entry.dhammahLatin };
     return { ar: entry.fathah, lat: entry.fathahLatin };
+  };
+
+  const playHijaiyahLetter = (entry: HijaiyahEntry, modeOverride: HarakatMode = harakat) => {
+    const hd = getHarakatDisplay(entry, modeOverride);
+    triggerHaptic('tap', soundEnabled);
+    setSpeakingLetterId(entry.id);
+    if (speakPulseTimerRef.current !== null) {
+      window.clearTimeout(speakPulseTimerRef.current);
+    }
+    speakPulseTimerRef.current = window.setTimeout(() => {
+      setSpeakingLetterId(null);
+      speakPulseTimerRef.current = null;
+    }, 650);
+    // Always speak immediately on direct letter tap so users on mobile
+    // never need to scroll back up to press the speaker button.
+    speakArabic(hd.ar, true);
   };
 
   return (
@@ -175,6 +211,70 @@ export function IqroPanel({
             />
           </div>
         </div>
+
+        {/* 1-Tap Quick Start Card for Mobile & Instant Play */}
+        {mode === 'path' && currentActiveIqroLesson && currentActiveIqroUnit && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('tap', soundEnabled);
+              playClickSound(soundEnabled);
+              onStartIqroLesson(currentActiveIqroLesson);
+            }}
+            className={`w-full rounded-2xl p-3.5 sm:p-4 border-2 border-b-4 flex items-center justify-between gap-3 text-left btn-tactile cursor-pointer ${
+              !activeVolumeUnlocked
+                ? 'bg-amber-50 border-amber-300 border-b-amber-400'
+                : quickIqroIsReview
+                ? 'bg-violet-50 border-violet-300 border-b-violet-400'
+                : 'bg-emerald-50 border-emerald-300 border-b-emerald-400'
+            }`}
+          >
+            <div className="min-w-0">
+              <div
+                className={`text-[11px] font-bold uppercase tracking-wide ${
+                  !activeVolumeUnlocked
+                    ? 'text-amber-700'
+                    : quickIqroIsReview
+                    ? 'text-violet-700'
+                    : 'text-emerald-700'
+                }`}
+              >
+                {!activeVolumeUnlocked
+                  ? `${activeVolumeStat.meta.shortLabel} · Akses Penuh`
+                  : quickIqroIsReview
+                  ? `${activeVolumeStat.meta.shortLabel} · Ujian Lanjut`
+                  : `Lanjut Mengaji · ${activeVolumeStat.meta.shortLabel}`}
+              </div>
+              <div className="font-display font-bold text-base sm:text-lg text-slate-900 leading-tight truncate mt-0.5">
+                {currentActiveIqroLesson.title}
+              </div>
+              <div className="text-xs font-medium text-slate-600 mt-0.5 tabular-nums">
+                {currentActiveIqroLesson.questions.length} soal · ~{estimateIqroMinutes(currentActiveIqroLesson.questions.length, currentActiveIqroUnit.volume)} mnt · +{currentActiveIqroLesson.xpReward} XP
+              </div>
+            </div>
+            <span
+              className={`shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-display font-bold text-sm border-b-4 ${
+                !activeVolumeUnlocked
+                  ? 'bg-amber-400 border-amber-600 text-amber-950'
+                  : quickIqroIsReview
+                  ? 'bg-violet-600 border-violet-800 text-white'
+                  : 'bg-emerald-600 border-emerald-800 text-white'
+              }`}
+            >
+              {!activeVolumeUnlocked ? (
+                <>
+                  <Lock className="w-4 h-4" />
+                  Buka
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  Mulai
+                </>
+              )}
+            </span>
+          </button>
+        )}
 
         {/* Mode Switcher */}
         <div className="grid grid-cols-2 gap-2 pt-1">
@@ -469,6 +569,7 @@ export function IqroPanel({
                             <button
                               type="button"
                               onClick={() => {
+                                triggerHaptic('tap', soundEnabled);
                                 playClickSound(soundEnabled);
                                 setFocusedLessonId(focusedLessonId === lesson.id ? null : lesson.id);
                               }}
@@ -481,7 +582,7 @@ export function IqroPanel({
                                   : isReview
                                   ? 'bg-violet-600 border-violet-800 text-white ring-4 ring-violet-200'
                                   : isCurrent
-                                  ? `${unit.accentBg} ${unit.accentBorder} text-white ring-8 ring-emerald-100`
+                                  ? `${unit.accentBg} ${unit.accentBorder} text-white ring-8 ring-emerald-100 animate-active-node`
                                   : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50 border-2'
                               }`}
                             >
@@ -644,12 +745,12 @@ export function IqroPanel({
               <div className="flex items-center gap-4 min-w-0">
                 <button
                   type="button"
-                  onClick={() => {
-                    playClickSound(soundEnabled);
-                    const hd = getHarakatDisplay(activeLetter);
-                    speakArabic(hd.ar, true);
-                  }}
-                  className="w-24 h-24 rounded-2xl bg-emerald-50 border-2 border-emerald-300 flex items-center justify-center shrink-0 btn-tactile cursor-pointer"
+                  onClick={() => playHijaiyahLetter(activeLetter)}
+                  className={`w-24 h-24 rounded-2xl bg-emerald-50 border-2 flex items-center justify-center shrink-0 btn-tactile cursor-pointer transition-all ${
+                    speakingLetterId === activeLetter.id
+                      ? 'border-emerald-500 ring-4 ring-emerald-200 scale-[1.03]'
+                      : 'border-emerald-300'
+                  }`}
                   aria-label={`Dengarkan huruf ${activeLetter.name}`}
                 >
                   <span dir="rtl" lang="ar" className="font-arabic font-bold text-5xl text-emerald-900">
@@ -666,11 +767,7 @@ export function IqroPanel({
                   <div className="flex flex-wrap items-center gap-2 pt-1">
                     <button
                       type="button"
-                      onClick={() => {
-                        playClickSound(soundEnabled);
-                        const hd = getHarakatDisplay(activeLetter);
-                        speakArabic(hd.ar, true);
-                      }}
+                      onClick={() => playHijaiyahLetter(activeLetter)}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-xs font-bold text-emerald-800 cursor-pointer"
                     >
                       <Volume2 className="w-3.5 h-3.5" />
@@ -704,21 +801,32 @@ export function IqroPanel({
                 { label: 'Tengah', glyph: activeLetter.medial },
                 { label: 'Akhir', glyph: activeLetter.final },
               ].map((item) => (
-                <div key={item.label} className="bg-slate-50 border border-slate-200 rounded-xl p-2">
+                <button
+                  key={item.label}
+                  type="button"
+                  onClick={() => playHijaiyahLetter(activeLetter)}
+                  className="bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 rounded-xl p-2 cursor-pointer transition-colors btn-tactile"
+                  aria-label={`Dengarkan bentuk ${item.label.toLowerCase()} huruf ${activeLetter.name}`}
+                >
                   <div dir="rtl" lang="ar" className="font-arabic font-bold text-2xl sm:text-3xl text-slate-800">
                     {item.glyph}
                   </div>
                   <div className="text-[11px] font-semibold text-slate-500">{item.label}</div>
-                </div>
+                </button>
               ))}
             </div>
           </section>
 
           {/* Harakat Switcher */}
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="font-display font-bold text-sm text-slate-800">
-              Pilih Harakat Papan
-            </span>
+            <div>
+              <span className="font-display font-bold text-sm text-slate-800 block">
+                Pilih Harakat Papan
+              </span>
+              <span className="text-[11px] font-medium text-slate-500">
+                Ketuk huruf mana saja untuk langsung mendengar bunyinya
+              </span>
+            </div>
             <div className="flex gap-2">
               {(
                 [
@@ -731,8 +839,8 @@ export function IqroPanel({
                   key={h.id}
                   type="button"
                   onClick={() => {
-                    playClickSound(soundEnabled);
                     setHarakat(h.id);
+                    playHijaiyahLetter(activeLetter, h.id);
                   }}
                   className={`px-3 py-1.5 rounded-xl border text-xs font-bold cursor-pointer ${
                     harakat === h.id
@@ -753,6 +861,7 @@ export function IqroPanel({
           >
             {HIJAIYAH_LETTERS.map((entry) => {
               const isSelected = activeLetter.id === entry.id;
+              const isSpeaking = speakingLetterId === entry.id;
               const isMastered = iqroProgress.masteredLetters.includes(entry.id);
               const hd = getHarakatDisplay(entry);
               return (
@@ -760,20 +869,29 @@ export function IqroPanel({
                   key={entry.id}
                   type="button"
                   onClick={() => {
-                    playClickSound(soundEnabled);
                     setActiveLetter(entry);
-                    if (voiceEnabled) {
-                      speakArabic(hd.ar, true);
-                    }
+                    playHijaiyahLetter(entry);
                   }}
+                  aria-label={`${entry.name} dibaca ${hd.lat}, ketuk untuk mendengar suara`}
                   className={`relative p-3 rounded-2xl border-2 border-b-4 transition-all btn-tactile cursor-pointer flex flex-col items-center gap-0.5 ${
-                    isSelected
+                    isSpeaking
+                      ? 'bg-emerald-100 border-emerald-500 text-emerald-950 ring-4 ring-emerald-200 scale-[1.03]'
+                      : isSelected
                       ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
                       : isMastered
                       ? 'bg-amber-50 border-amber-300 text-slate-900'
                       : 'bg-white border-slate-200 hover:border-emerald-300 text-slate-800'
                   }`}
                 >
+                  <Volume2
+                    className={`w-3.5 h-3.5 absolute top-1.5 right-1.5 transition-colors ${
+                      isSpeaking
+                        ? 'text-emerald-700'
+                        : isSelected
+                        ? 'text-emerald-500'
+                        : 'text-slate-300'
+                    }`}
+                  />
                   {isMastered && (
                     <CheckCircle2 className="w-3.5 h-3.5 text-amber-500 absolute top-1.5 left-1.5" />
                   )}

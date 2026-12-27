@@ -43,6 +43,7 @@ import {
   isUnitPassedOrSkipped,
   REVIEW_PASS_ACCURACY,
 } from '../utils/progression';
+import { triggerHaptic } from '../utils/haptics';
 import { playClickSound } from '../utils/sound';
 import { PathConnector } from './PathConnector';
 import { SafeImage } from './SafeImage';
@@ -121,16 +122,27 @@ export function LearningPath({
   const semesterPct = Math.round((semesterDone / Math.max(semesterLessons.length, 1)) * 100);
 
   let currentActiveId: string | null = null;
+  let currentActiveLesson: LessonNode | null = null;
+  let currentActiveUnit: (typeof semesterUnits)[number] | null = null;
   for (const unit of semesterUnits) {
     if (isUnitPassedOrSkipped(allUnits, unit.id, completedLessons)) continue;
     const firstIncomplete = unit.lessons.find((l) => !completedLessons[l.id]);
     if (firstIncomplete) {
       currentActiveId = firstIncomplete.id;
+      currentActiveLesson = firstIncomplete;
+      currentActiveUnit = unit;
       break;
     }
+    const review = buildMathUnitReviewLesson(unit);
     currentActiveId = getUnitReviewId(unit.id);
+    currentActiveLesson = review;
+    currentActiveUnit = unit;
     break;
   }
+  const isQuickStartPaywallUnlocked = currentActiveUnit
+    ? isMathUnitUnlocked(currentActiveUnit.id, hasFullAccess)
+    : false;
+  const quickStartIsReview = currentActiveLesson ? isReviewLessonId(currentActiveLesson.id) : false;
 
   const lessonIndexMap = new Map<string, number>();
   allLessons.forEach((l, idx) => lessonIndexMap.set(l.id, idx));
@@ -231,6 +243,70 @@ export function LearningPath({
             />
           </div>
         </div>
+
+        {/* 1-Tap Quick Start Card for Mobile & Instant Play */}
+        {currentActiveLesson && currentActiveUnit && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('tap', soundEnabled);
+              playClickSound(soundEnabled);
+              onStartLesson(currentActiveLesson);
+            }}
+            className={`w-full rounded-2xl p-3.5 sm:p-4 border-2 border-b-4 flex items-center justify-between gap-3 text-left btn-tactile cursor-pointer ${
+              !isQuickStartPaywallUnlocked
+                ? 'bg-amber-50 border-amber-300 border-b-amber-400'
+                : quickStartIsReview
+                ? 'bg-violet-50 border-violet-300 border-b-violet-400'
+                : `${theme.bgSoft} ${theme.borderSoft}`
+            }`}
+          >
+            <div className="min-w-0">
+              <div
+                className={`text-[11px] font-bold uppercase tracking-wide ${
+                  !isQuickStartPaywallUnlocked
+                    ? 'text-amber-700'
+                    : quickStartIsReview
+                    ? 'text-violet-700'
+                    : theme.textClass
+                }`}
+              >
+                {!isQuickStartPaywallUnlocked
+                  ? `Unit ${currentActiveUnit.order} · Akses Penuh`
+                  : quickStartIsReview
+                  ? `Unit ${currentActiveUnit.order} · Ujian Lanjut`
+                  : `Lanjut Belajar · Unit ${currentActiveUnit.order}`}
+              </div>
+              <div className="font-display font-bold text-base sm:text-lg text-slate-900 leading-tight truncate mt-0.5">
+                {currentActiveLesson.title}
+              </div>
+              <div className="text-xs font-medium text-slate-600 mt-0.5 tabular-nums">
+                {currentActiveLesson.questions.length} soal · ~{estimateMathMinutes(currentActiveLesson.questions.length, activeTrack)} mnt · +{currentActiveLesson.xpReward} XP
+              </div>
+            </div>
+            <span
+              className={`shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-display font-bold text-sm border-b-4 ${
+                !isQuickStartPaywallUnlocked
+                  ? 'bg-amber-400 border-amber-600 text-amber-950'
+                  : quickStartIsReview
+                  ? 'bg-violet-600 border-violet-800 text-white'
+                  : theme.buttonClass
+              }`}
+            >
+              {!isQuickStartPaywallUnlocked ? (
+                <>
+                  <Lock className="w-4 h-4" />
+                  Buka
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  Mulai
+                </>
+              )}
+            </span>
+          </button>
+        )}
 
         {/* Semester 1 / Semester 2 Segmented Tabs */}
         <div className="grid grid-cols-2 gap-2 p-1.5 bg-slate-100 rounded-2xl">
@@ -489,6 +565,7 @@ export function LearningPath({
                         <button
                           type="button"
                           onClick={() => {
+                            triggerHaptic('tap', soundEnabled);
                             playClickSound(soundEnabled);
                             setFocusedLessonId(focusedLessonId === lesson.id ? null : lesson.id);
                           }}
@@ -501,7 +578,7 @@ export function LearningPath({
                               : isReview
                               ? 'bg-violet-600 hover:bg-violet-500 border-violet-800 text-white ring-4 ring-violet-200'
                               : isCurrent
-                              ? `${theme.buttonClass} ring-4 ${theme.ringClass}`
+                              ? `${theme.buttonClass} ring-4 ${theme.ringClass} animate-active-node`
                               : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-600 border-2'
                           }`}
                         >

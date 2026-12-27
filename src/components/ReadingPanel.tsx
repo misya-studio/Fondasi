@@ -54,13 +54,19 @@ import {
   isUnitPassedOrSkipped,
   REVIEW_PASS_ACCURACY,
 } from '../utils/progression';
+import { triggerHaptic } from '../utils/haptics';
 import {
+  hasIndonesianVoice,
+  normalizeIndonesianSyllable,
   playClickSound,
   playCorrectSound,
   playFanfare,
   playTapPop,
   playWrongSound,
   speakIndonesian,
+  speakIndonesianBlend,
+  speakIndonesianLetter,
+  speakIndonesianSyllable,
   stopSpeech,
 } from '../utils/sound';
 import { PathConnector } from './PathConnector';
@@ -163,6 +169,8 @@ export function ReadingPanel({
   const [quizScore, setQuizScore] = useState<number>(0);
   const [quizFinished, setQuizFinished] = useState<boolean>(false);
 
+  const [missingIdVoice, setMissingIdVoice] = useState(false);
+
   const sequenceTimersRef = useRef<number[]>([]);
 
   const clearSequenceTimers = () => {
@@ -171,7 +179,17 @@ export function ReadingPanel({
   };
 
   useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const checkVoices = () => {
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length > 0) {
+        setMissingIdVoice(!hasIndonesianVoice());
+      }
+    };
+    checkVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', checkVoices);
     return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', checkVoices);
       clearSequenceTimers();
       stopSpeech();
     };
@@ -196,16 +214,26 @@ export function ReadingPanel({
   const allPhonicsUnitsOrdered = PHONICS_STAGES.flatMap((s) => getPhonicsUnitsByStage(s.stage));
 
   let currentActivePhonicsId: string | null = null;
+  let currentActivePhonicsLesson: PhonicsLessonNode | null = null;
+  let currentActivePhonicsUnit: (typeof activeStageUnits)[number] | null = null;
   for (const unit of activeStageUnits) {
     if (isUnitPassedOrSkipped(allPhonicsUnitsOrdered, unit.id, completedPhonics)) continue;
+    const allIdx = allPhonicsUnitsOrdered.findIndex((u) => u.id === unit.id);
     const firstIncomplete = unit.lessons.find((l) => !completedPhonics[l.id]);
     if (firstIncomplete) {
       currentActivePhonicsId = firstIncomplete.id;
+      currentActivePhonicsLesson = firstIncomplete;
+      currentActivePhonicsUnit = unit;
       break;
     }
     currentActivePhonicsId = getUnitReviewId(unit.id);
+    currentActivePhonicsLesson = buildPhonicsUnitReviewLesson(unit, allIdx + 1);
+    currentActivePhonicsUnit = unit;
     break;
   }
+  const quickPhonicsIsReview = currentActivePhonicsLesson
+    ? isReviewLessonId(currentActivePhonicsLesson.id)
+    : false;
 
   const phonicsIndexMap = new Map<string, number>();
   allPhonicsLessons.forEach((l, idx) => phonicsIndexMap.set(l.id, idx));
@@ -273,7 +301,7 @@ export function ReadingPanel({
       const timer = window.setTimeout(() => {
         setActiveSylIndex(idx);
         playTapPop(idx, soundEnabled);
-        speak(syl, 0.78);
+        speakIndonesianSyllable(syl, voiceEnabled, 0.82);
         if (idx === activeRow.syllables.length - 1) {
           const resetTimer = window.setTimeout(() => setActiveSylIndex(null), 650);
           sequenceTimersRef.current.push(resetTimer);
@@ -295,14 +323,14 @@ export function ReadingPanel({
       const t = window.setTimeout(() => {
         setWordActiveSyl(idx);
         playTapPop(idx, soundEnabled);
-        speak(syl, 0.75);
+        speakIndonesianSyllable(syl, voiceEnabled, 0.82);
       }, idx * 620);
       sequenceTimersRef.current.push(t);
     });
     const fullTimer = window.setTimeout(() => {
       setWordActiveSyl(null);
       playCorrectSound(soundEnabled);
-      speak(activeWord.word, 0.85);
+      speakIndonesian(activeWord.word.toLowerCase(), voiceEnabled, 0.9);
     }, activeWord.syllables.length * 620 + 250);
     sequenceTimersRef.current.push(fullTimer);
   };
@@ -328,6 +356,15 @@ export function ReadingPanel({
 
   // Quiz handlers
   const currentQuizQ = quizQuestions[quizIdx];
+
+  const getQuizSpeakText = (q: ReadingQuizQuestion): string => {
+    if (q.displayMode === 'missing_syllable' && q.displayParts?.[0]) {
+      const syl = q.displayParts[0];
+      const spokenSyl = normalizeIndonesianSyllable(syl);
+      return q.speakText.replace(`${syl}, apa ya?`, `${spokenSyl}, apa ya?`);
+    }
+    return q.speakText;
+  };
 
   const handleCheckQuiz = () => {
     if (!currentQuizQ || !quizChoice || quizFeedback !== 'idle') return;
@@ -422,6 +459,75 @@ export function ReadingPanel({
             Bacakan: {voiceEnabled ? 'Aktif' : 'Mati'}
           </button>
         </div>
+        {voiceEnabled && missingIdVoice && (
+          <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+            Suara Bahasa Indonesia belum aktif di perangkat ini. Aktifkan paket Bahasa Indonesia di pengaturan Text-to-Speech HP agar pelafalan akurat.
+          </p>
+        )}
+
+        {/* 1-Tap Quick Start Card for Mobile & Instant Play */}
+        {mode === 'path' && currentActivePhonicsLesson && currentActivePhonicsUnit && (
+          <button
+            type="button"
+            onClick={() => {
+              triggerHaptic('tap', soundEnabled);
+              playClickSound(soundEnabled);
+              onStartPhonicsLesson(currentActivePhonicsLesson);
+            }}
+            className={`w-full rounded-2xl p-3.5 sm:p-4 border-2 border-b-4 flex items-center justify-between gap-3 text-left btn-tactile cursor-pointer ${
+              !activeStageUnlocked
+                ? 'bg-amber-50 border-amber-300 border-b-amber-400'
+                : quickPhonicsIsReview
+                ? 'bg-violet-50 border-violet-300 border-b-violet-400'
+                : 'bg-teal-50 border-teal-300 border-b-teal-400'
+            }`}
+          >
+            <div className="min-w-0">
+              <div
+                className={`text-[11px] font-bold uppercase tracking-wide ${
+                  !activeStageUnlocked
+                    ? 'text-amber-700'
+                    : quickPhonicsIsReview
+                    ? 'text-violet-700'
+                    : 'text-teal-700'
+                }`}
+              >
+                {!activeStageUnlocked
+                  ? `${activeStageStat.meta.shortLabel} · Akses Penuh`
+                  : quickPhonicsIsReview
+                  ? `${activeStageStat.meta.shortLabel} · Ujian Lanjut`
+                  : `Lanjut Belajar · ${activeStageStat.meta.shortLabel}`}
+              </div>
+              <div className="font-display font-bold text-base sm:text-lg text-slate-900 leading-tight truncate mt-0.5">
+                {currentActivePhonicsLesson.title}
+              </div>
+              <div className="text-xs font-medium text-slate-600 mt-0.5 tabular-nums">
+                {currentActivePhonicsLesson.questions.length} soal · ~{estimatePhonicsMinutes(currentActivePhonicsLesson.questions.length, selectedStage)} mnt · +{currentActivePhonicsLesson.xpReward} XP
+              </div>
+            </div>
+            <span
+              className={`shrink-0 inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl font-display font-bold text-sm border-b-4 ${
+                !activeStageUnlocked
+                  ? 'bg-amber-400 border-amber-600 text-amber-950'
+                  : quickPhonicsIsReview
+                  ? 'bg-violet-600 border-violet-800 text-white'
+                  : 'bg-teal-600 border-teal-800 text-white'
+              }`}
+            >
+              {!activeStageUnlocked ? (
+                <>
+                  <Lock className="w-4 h-4" />
+                  Buka
+                </>
+              ) : (
+                <>
+                  <Play className="w-4 h-4 fill-current" />
+                  Mulai
+                </>
+              )}
+            </span>
+          </button>
+        )}
 
         {/* Mode Segmented Navigation */}
         <div
@@ -723,6 +829,7 @@ export function ReadingPanel({
                             <button
                               type="button"
                               onClick={() => {
+                                triggerHaptic('tap', soundEnabled);
                                 playClickSound(soundEnabled);
                                 setFocusedLessonId(focusedLessonId === lesson.id ? null : lesson.id);
                               }}
@@ -737,7 +844,7 @@ export function ReadingPanel({
                                   : isReview
                                   ? 'bg-violet-600 hover:bg-violet-500 border-violet-800 text-white ring-4 ring-violet-200'
                                   : isCurrent
-                                  ? 'bg-teal-600 hover:bg-teal-500 border-teal-800 text-white ring-4 ring-teal-200'
+                                  ? 'bg-teal-600 hover:bg-teal-500 border-teal-800 text-white ring-4 ring-teal-200 animate-active-node'
                                   : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-600 border-2'
                               }`}
                             >
@@ -904,7 +1011,13 @@ export function ReadingPanel({
                 type="button"
                 onClick={() => {
                   playTapPop(0, soundEnabled);
-                  speak(`${activeLetterObj.letter}. ${activeLetterObj.exampleWord}`, 0.8);
+                  speakIndonesianLetter(
+                    activeLetterObj.letter,
+                    activeLetterObj.exampleWord,
+                    voiceEnabled,
+                    0.86,
+                    false
+                  );
                 }}
                 className={`w-36 h-36 sm:w-44 sm:h-44 mx-auto sm:mx-0 rounded-3xl border-2 border-b-[6px] flex flex-col items-center justify-center btn-tactile cursor-pointer ${activeLetterObj.accentBg} ${activeLetterObj.accentBorder}`}
                 aria-label={`Dengarkan huruf ${activeLetterObj.letter}`}
@@ -928,7 +1041,7 @@ export function ReadingPanel({
                       type="button"
                       onClick={() => {
                         playTapPop(idx, soundEnabled);
-                        speak(syl, 0.72);
+                        speakIndonesianSyllable(syl, voiceEnabled, 0.82);
                       }}
                       className={`px-4 py-2 rounded-2xl border-2 border-b-4 font-display font-bold text-2xl sm:text-3xl btn-tactile cursor-pointer ${
                         SYLLABLE_STYLES[idx % SYLLABLE_STYLES.length]
@@ -949,7 +1062,13 @@ export function ReadingPanel({
                     type="button"
                     onClick={() => {
                       playClickSound(soundEnabled);
-                      speak(`${activeLetterObj.letter}, untuk ${activeLetterObj.exampleWord}`, 0.85);
+                      speakIndonesianLetter(
+                        activeLetterObj.letter,
+                        activeLetterObj.exampleWord,
+                        voiceEnabled,
+                        0.88,
+                        true
+                      );
                     }}
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 border-b-4 border-teal-800 text-white font-display font-bold text-sm btn-tactile cursor-pointer"
                   >
@@ -1018,7 +1137,13 @@ export function ReadingPanel({
                     onClick={() => {
                       setSelectedLetter(entry.letter);
                       playTapPop(idx, soundEnabled);
-                      speak(`${entry.letter}. ${entry.exampleWord}`, 0.82);
+                      speakIndonesianLetter(
+                        entry.letter,
+                        entry.exampleWord,
+                        voiceEnabled,
+                        0.86,
+                        false
+                      );
                     }}
                     className={`relative aspect-square rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center btn-tactile cursor-pointer ${
                       selected
@@ -1118,7 +1243,7 @@ export function ReadingPanel({
                     onClick={() => {
                       setActiveSylIndex(idx);
                       playTapPop(idx, soundEnabled);
-                      speak(syl, 0.72);
+                      speakIndonesianSyllable(syl, voiceEnabled, 0.82);
                       const t = window.setTimeout(() => setActiveSylIndex(null), 500);
                       sequenceTimersRef.current.push(t);
                     }}
@@ -1151,7 +1276,7 @@ export function ReadingPanel({
                     type="button"
                     onClick={() => {
                       playClickSound(soundEnabled);
-                      speak(`${item.syllables.join(', ')}. ${item.word}`, 0.8);
+                      speakIndonesianBlend(item.syllables, item.word, voiceEnabled, 0.86);
                     }}
                     className="p-3 rounded-xl bg-slate-50 hover:bg-teal-50 border border-slate-200 hover:border-teal-300 text-center transition-colors cursor-pointer"
                   >
@@ -1191,7 +1316,7 @@ export function ReadingPanel({
                       onClick={() => {
                         setWordActiveSyl(idx);
                         playTapPop(idx, soundEnabled);
-                        speak(syl, 0.72);
+                        speakIndonesianSyllable(syl, voiceEnabled, 0.82);
                         const t = window.setTimeout(() => setWordActiveSyl(null), 480);
                         sequenceTimersRef.current.push(t);
                       }}
@@ -1499,7 +1624,7 @@ export function ReadingPanel({
                   type="button"
                   onClick={() => {
                     playClickSound(soundEnabled);
-                    speakIndonesian(currentQuizQ.speakText, true, 0.8);
+                    speakIndonesian(getQuizSpeakText(currentQuizQ), true, 0.84);
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-800 text-xs font-bold cursor-pointer"
                 >
@@ -1537,7 +1662,7 @@ export function ReadingPanel({
                     type="button"
                     onClick={() => {
                       playClickSound(soundEnabled);
-                      speakIndonesian(currentQuizQ.speakText, true, 0.78);
+                      speakIndonesian(getQuizSpeakText(currentQuizQ), true, 0.84);
                     }}
                     className="mx-auto inline-flex items-center gap-3 px-6 py-4 rounded-2xl bg-sky-50 hover:bg-sky-100 border-2 border-b-4 border-sky-300 text-sky-800 font-display font-bold text-lg btn-tactile cursor-pointer"
                   >

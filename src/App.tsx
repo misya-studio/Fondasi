@@ -70,6 +70,7 @@ import {
   isReviewLessonId,
 } from './utils/progression';
 import { isInstalledPWA } from './utils/lockInstalledZoom';
+import { triggerHaptic } from './utils/haptics';
 import { playClickSound } from './utils/sound';
 
 const STORAGE_KEY = 'hitungceria_progress_v1';
@@ -960,16 +961,17 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Mobile Compact Header (<= 56px, respects 15% sticky cap) */}
-      <header className="lg:hidden sticky top-0 z-20 bg-white border-b border-slate-200 px-3 sm:px-4 h-14 flex items-center justify-between gap-2">
+      {/* Mobile Compact Header (frosted app bar <= 56px) */}
+      <header className="lg:hidden sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-4 h-14 flex items-center justify-between gap-2 shadow-[0_1px_12px_rgba(15,23,42,0.04)]">
         <button
           type="button"
           onClick={() => {
             playClickSound(progress.soundEnabled);
+            triggerHaptic('tap', progress.soundEnabled);
             setShowLanding(true);
             window.scrollTo({ top: 0 });
           }}
-          className="whitespace-nowrap shrink-0 cursor-pointer"
+          className="whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-transform"
           aria-label="Rintik Fondasi"
         >
           <BrandLogo size="sm" label="RINTIK FONDASI" colorful showMascot />
@@ -1023,8 +1025,8 @@ export default function App() {
       </header>
 
       {/* Main Content + Right Panel */}
-      <div className="flex-1 lg:pl-64 pb-20 lg:pb-8">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-7 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] gap-6 items-start">
+      <div className="flex-1 lg:pl-64 pb-24 lg:pb-8">
+        <div className="max-w-6xl mx-auto px-3.5 sm:px-6 pt-4 sm:pt-7 grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_310px] gap-6 items-start">
           <main className="min-w-0">
             {/* Compact Mobile/Tablet Install Prompt Banner (auto-hides once installed) */}
             {!installBannerDismissed && (
@@ -1072,67 +1074,69 @@ export default function App() {
               </div>
             )}
 
-            {activeTab === 'path' && (
-              <LearningPath
-                activeTrack={progress.activeTrack}
-                completedLessons={progress.completedLessons}
-                soundEnabled={progress.soundEnabled}
-                hasFullAccess={hasFull}
-                childName={activeChild?.nickname}
-                onSelectTrack={handleSelectTrack}
-                onStartLesson={handleStartLesson}
-              />
-            )}
-            {activeTab === 'reading' && (
-              <ReadingPanel
-                readingProgress={currentReadingProgress}
-                soundEnabled={progress.soundEnabled}
-                voiceEnabled={progress.voiceEnabled}
-                hasFullAccess={hasFull}
-                onToggleSound={handleToggleSound}
-                onToggleVoice={handleToggleVoice}
-                onToggleMastered={handleToggleReadingMastered}
-                onCompleteQuiz={handleCompleteReadingQuiz}
-                onStartPhonicsLesson={handleStartPhonicsLesson}
-              />
-            )}
-            {activeTab === 'iqro' && (
-              <IqroPanel
-                iqroProgress={currentIqroProgress}
-                soundEnabled={progress.soundEnabled}
-                voiceEnabled={progress.voiceEnabled}
-                hasFullAccess={hasFull}
-                onToggleMasteredLetter={handleToggleIqroMasteredLetter}
-                onStartIqroLesson={handleStartIqroLesson}
-              />
-            )}
-            {activeTab === 'practice' && (
-              <PracticeHub
-                activeTrack={progress.activeTrack}
-                soundEnabled={progress.soundEnabled}
-                onLaunchPractice={handleLaunchPractice}
-              />
-            )}
-            {activeTab === 'parent' && (
-              <ParentDashboard
-                progress={progress}
-                childName={activeChild?.nickname}
-                avatarColor={activeChild?.avatarColor}
-                childrenProfiles={childrenProfiles}
-                activeChildId={activeChild?.id}
-                onSelectChild={selectChild}
-                onManageChildren={
-                  user?.emailVerified
-                    ? () => setShowChildrenModal(true)
-                    : () => setShowAuthModal(true)
-                }
-                onStartLesson={handleStartLesson}
-                onOpenReading={() => setActiveTab('reading')}
-                onOpenIqro={() => setActiveTab('iqro')}
-                onResetProgress={() => setConfirmReset(true)}
-              />
-            )}
-            {activeTab === 'admin' && isAdmin && <AdminPanel onLinksUpdated={applyLinks} />}
+            <div key={activeTab} className="animate-tab-in">
+              {activeTab === 'path' && (
+                <LearningPath
+                  activeTrack={progress.activeTrack}
+                  completedLessons={progress.completedLessons}
+                  soundEnabled={progress.soundEnabled}
+                  hasFullAccess={hasFull}
+                  childName={activeChild?.nickname}
+                  onSelectTrack={handleSelectTrack}
+                  onStartLesson={handleStartLesson}
+                />
+              )}
+              {activeTab === 'reading' && (
+                <ReadingPanel
+                  readingProgress={currentReadingProgress}
+                  soundEnabled={progress.soundEnabled}
+                  voiceEnabled={progress.voiceEnabled}
+                  hasFullAccess={hasFull}
+                  onToggleSound={handleToggleSound}
+                  onToggleVoice={handleToggleVoice}
+                  onToggleMastered={handleToggleReadingMastered}
+                  onCompleteQuiz={handleCompleteReadingQuiz}
+                  onStartPhonicsLesson={handleStartPhonicsLesson}
+                />
+              )}
+              {activeTab === 'iqro' && (
+                <IqroPanel
+                  iqroProgress={currentIqroProgress}
+                  soundEnabled={progress.soundEnabled}
+                  voiceEnabled={progress.voiceEnabled}
+                  hasFullAccess={hasFull}
+                  onToggleMasteredLetter={handleToggleIqroMasteredLetter}
+                  onStartIqroLesson={handleStartIqroLesson}
+                />
+              )}
+              {activeTab === 'practice' && (
+                <PracticeHub
+                  activeTrack={progress.activeTrack}
+                  soundEnabled={progress.soundEnabled}
+                  onLaunchPractice={handleLaunchPractice}
+                />
+              )}
+              {activeTab === 'parent' && (
+                <ParentDashboard
+                  progress={progress}
+                  childName={activeChild?.nickname}
+                  avatarColor={activeChild?.avatarColor}
+                  childrenProfiles={childrenProfiles}
+                  activeChildId={activeChild?.id}
+                  onSelectChild={selectChild}
+                  onManageChildren={
+                    user?.emailVerified
+                      ? () => setShowChildrenModal(true)
+                      : () => setShowAuthModal(true)
+                  }
+                  onStartLesson={handleStartLesson}
+                  onOpenReading={() => setActiveTab('reading')}
+                  onOpenIqro={() => setActiveTab('iqro')}
+                  onResetProgress={() => setConfirmReset(true)}
+                />
+              )}
+              {activeTab === 'admin' && isAdmin && <AdminPanel onLinksUpdated={applyLinks} />}
+            </div>
           </main>
 
           <div className="hidden xl:block sticky top-7">
@@ -1152,9 +1156,9 @@ export default function App() {
         </div>
       </div>
 
-      {/* Mobile Bottom Navigation Bar */}
+      {/* Mobile Bottom Navigation Bar (native app tab bar with active pill & safe area) */}
       <nav
-        className={`lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white border-t border-slate-200 h-16 grid ${
+        className={`lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-4px_20px_rgba(15,23,42,0.06)] pt-1.5 pb-safe grid ${
           isAdmin ? 'grid-cols-6' : 'grid-cols-5'
         }`}
         aria-label="Navigasi bawah"
@@ -1164,26 +1168,43 @@ export default function App() {
           const active = activeTab === item.id;
           const isReadingItem = item.id === 'reading';
           const isIqroItem = item.id === 'iqro';
+          const activeText = isIqroItem
+            ? 'text-emerald-700'
+            : isReadingItem
+            ? 'text-teal-700'
+            : 'text-sky-700';
+          const activePill = isIqroItem
+            ? 'bg-emerald-100'
+            : isReadingItem
+            ? 'bg-teal-100'
+            : 'bg-sky-100';
           return (
             <button
               key={item.id}
               type="button"
               onClick={() => {
                 playClickSound(progress.soundEnabled);
+                triggerHaptic('tap', progress.soundEnabled);
                 setActiveTab(item.id);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className={`flex flex-col items-center justify-center gap-0.5 px-0.5 cursor-pointer ${
-                active
-                  ? isIqroItem
-                    ? 'text-emerald-600'
-                    : isReadingItem
-                    ? 'text-teal-600'
-                    : 'text-sky-600'
-                  : 'text-slate-500'
+              aria-current={active ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 cursor-pointer active:scale-90 transition-transform ${
+                active ? activeText : 'text-slate-500'
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="text-[9.5px] sm:text-[10px] font-bold whitespace-nowrap leading-tight">
+              <span
+                className={`px-3 py-1 rounded-full flex items-center justify-center transition-colors ${
+                  active ? `${activePill} animate-nav-pop` : 'bg-transparent'
+                }`}
+              >
+                <Icon className="w-[19px] h-[19px]" />
+              </span>
+              <span
+                className={`text-[9.5px] sm:text-[10px] whitespace-nowrap leading-tight ${
+                  active ? 'font-extrabold' : 'font-semibold'
+                }`}
+              >
                 {item.mobileLabel}
               </span>
             </button>
