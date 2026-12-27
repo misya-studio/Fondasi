@@ -44,12 +44,14 @@ import {
 import { ReadingProgress } from '../types/math';
 import { isPhonicsStageUnlocked } from '../utils/access';
 import {
+  buildPhonicsStageSkipLesson,
   buildPhonicsUnitReviewLesson,
   getLessonSequentialLockReason,
   getUnitReviewId,
   getUnitSequentialLockReason,
   isReviewLessonId,
   isReviewPassed,
+  isUnitPassedOrSkipped,
   REVIEW_PASS_ACCURACY,
 } from '../utils/progression';
 import {
@@ -191,25 +193,37 @@ export function ReadingPanel({
     stageStats.find((s) => s.meta.stage === selectedStage) ?? stageStats[0];
   const activeStageUnits = activeStageStat.units;
   const activeStageLessons = activeStageStat.lessons;
+  const allPhonicsUnitsOrdered = PHONICS_STAGES.flatMap((s) => getPhonicsUnitsByStage(s.stage));
+
   let currentActivePhonicsId: string | null = null;
   for (const unit of activeStageUnits) {
+    if (isUnitPassedOrSkipped(allPhonicsUnitsOrdered, unit.id, completedPhonics)) continue;
     const firstIncomplete = unit.lessons.find((l) => !completedPhonics[l.id]);
     if (firstIncomplete) {
       currentActivePhonicsId = firstIncomplete.id;
       break;
     }
-    if (!isReviewPassed(completedPhonics, unit.id)) {
-      currentActivePhonicsId = getUnitReviewId(unit.id);
-      break;
-    }
+    currentActivePhonicsId = getUnitReviewId(unit.id);
+    break;
   }
 
   const phonicsIndexMap = new Map<string, number>();
   allPhonicsLessons.forEach((l, idx) => phonicsIndexMap.set(l.id, idx));
 
-  const allPhonicsUnitsOrdered = PHONICS_STAGES.flatMap((s) => getPhonicsUnitsByStage(s.stage));
-
   const visiblePhonicsUnits = activeStageUnits;
+
+  const activeStageUnlocked = isPhonicsStageUnlocked(selectedStage, hasFullAccess);
+  const firstActiveStageUnit = activeStageUnits[0];
+  const isActiveStageSeqLocked = Boolean(
+    firstActiveStageUnit &&
+      getUnitSequentialLockReason(allPhonicsUnitsOrdered, firstActiveStageUnit.id, completedPhonics)
+  );
+  const prevStageUnits =
+    selectedStage > 1 ? getPhonicsUnitsByStage((selectedStage - 1) as PhonicsStage) : [];
+  const activeStageSkipLesson =
+    activeStageUnlocked && isActiveStageSeqLocked
+      ? buildPhonicsStageSkipLesson(prevStageUnits, activeStageStat.meta.shortLabel)
+      : null;
 
   const totalMastered =
     readingProgress.masteredLetters.length +
@@ -455,8 +469,21 @@ export function ReadingPanel({
               {stageStats.map(({ meta, units, lessons, done }) => {
                 const active = selectedStage === meta.stage;
                 const stageUnlocked = isPhonicsStageUnlocked(meta.stage, hasFullAccess);
-                const stageComplete = done === lessons.length && lessons.length > 0;
-                const pct = Math.round((done / Math.max(lessons.length, 1)) * 100);
+                const stageComplete =
+                  (done === lessons.length && lessons.length > 0) ||
+                  (units.length > 0 &&
+                    isUnitPassedOrSkipped(
+                      allPhonicsUnitsOrdered,
+                      units[units.length - 1].id,
+                      completedPhonics
+                    ));
+                const stageSeqLocked = Boolean(
+                  units[0] &&
+                    getUnitSequentialLockReason(allPhonicsUnitsOrdered, units[0].id, completedPhonics)
+                );
+                const pct = stageComplete
+                  ? 100
+                  : Math.round((done / Math.max(lessons.length, 1)) * 100);
                 return (
                   <button
                     key={meta.stage}
@@ -477,11 +504,23 @@ export function ReadingPanel({
                           active ? 'text-teal-800' : 'text-slate-800'
                         }`}
                       >
-                        {!stageUnlocked && <Lock className="w-3 h-3 text-amber-600 shrink-0" />}
+                        {(!stageUnlocked || stageSeqLocked) && (
+                          <Lock
+                            className={`w-3 h-3 shrink-0 ${
+                              !stageUnlocked ? 'text-amber-600' : 'text-slate-400'
+                            }`}
+                          />
+                        )}
                         {meta.shortLabel}
                       </span>
                       <span className="text-[11px] font-bold text-slate-500 tabular-nums shrink-0">
-                        {stageComplete ? 'Tuntas' : stageUnlocked ? `${done}/${lessons.length}` : 'Pro'}
+                        {stageComplete
+                          ? 'Lulus'
+                          : !stageUnlocked
+                          ? 'Pro'
+                          : stageSeqLocked
+                          ? 'Tes'
+                          : `${done}/${lessons.length}`}
                       </span>
                     </div>
                     <div className="text-[10px] font-medium text-slate-500 truncate">
@@ -498,28 +537,58 @@ export function ReadingPanel({
               })}
             </div>
 
-            <p className="text-xs text-slate-600 px-1">
-              <span className="font-bold text-teal-700">
-                {activeStageStat.meta.label} ({activeStageUnits.length} unit · {activeStageLessons.length} kartu):
-              </span>{' '}
-              {activeStageStat.meta.description}
-            </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+              <p className="text-xs text-slate-600">
+                <span className="font-bold text-teal-700">
+                  {activeStageStat.meta.label} ({activeStageUnits.length} unit · {activeStageLessons.length} kartu):
+                </span>{' '}
+                {activeStageStat.meta.description}
+              </p>
+              {activeStageSkipLesson && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickSound(soundEnabled);
+                    onStartPhonicsLesson(activeStageSkipLesson);
+                  }}
+                  className="py-2 px-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 border-b-4 border-violet-800 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 btn-tactile cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                  Tes Loncat ke {activeStageStat.meta.shortLabel}
+                </button>
+              )}
+            </div>
           </section>
 
           {/* Winding Phonics Unit Path */}
           <div className="space-y-8">
             {visiblePhonicsUnits.map((unit, unitIdx) => {
-              const displayUnitNum =
-                allPhonicsUnitsOrdered.findIndex((u) => u.id === unit.id) + 1;
+              const allUnitIdx = allPhonicsUnitsOrdered.findIndex((u) => u.id === unit.id);
+              const displayUnitNum = allUnitIdx + 1;
+              const prevUnit = allUnitIdx > 0 ? allPhonicsUnitsOrdered[allUnitIdx - 1] : null;
+              const unitStageUnlocked = isPhonicsStageUnlocked(unit.stage, hasFullAccess);
               const unitSeqLock = getUnitSequentialLockReason(
                 allPhonicsUnitsOrdered,
                 unit.id,
                 completedPhonics
               );
               const reviewLesson = buildPhonicsUnitReviewLesson(unit, displayUnitNum);
+              const skipToThisUnitLesson =
+                prevUnit && unitStageUnlocked
+                  ? {
+                      ...buildPhonicsUnitReviewLesson(prevUnit, allUnitIdx),
+                      title: `Tes Loncat ke Unit ${unitIdx + 1}`,
+                      subtitle: `Lulus min. ${REVIEW_PASS_ACCURACY}% untuk langsung membuka ${unit.title}`,
+                    }
+                  : null;
               const unitNodes: PhonicsLessonNode[] = [...unit.lessons, reviewLesson];
               const unitDoneCount = unit.lessons.filter((l) => completedPhonics[l.id]).length;
               const unitReviewPassed = isReviewPassed(completedPhonics, unit.id);
+              const unitPassedOrSkipped = isUnitPassedOrSkipped(
+                allPhonicsUnitsOrdered,
+                unit.id,
+                completedPhonics
+              );
 
               return (
                 <section key={unit.id} id={unit.id} className="space-y-6">
@@ -542,13 +611,40 @@ export function ReadingPanel({
                         {unitSeqLock ?? unit.capaian}
                       </p>
                     </div>
-                    <div className="hidden sm:flex flex-col items-end shrink-0 text-right">
-                      <span className="text-xs font-semibold text-white/80">
-                        {unitReviewPassed ? 'Lulus' : 'Kartu'}
-                      </span>
-                      <span className="font-display font-bold text-xl tabular-nums">
-                        {unitDoneCount}/{unit.lessons.length}
-                      </span>
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 text-right">
+                      <div className="hidden sm:block">
+                        <div className="text-xs font-semibold text-white/80">
+                          {unitPassedOrSkipped ? 'Lulus' : 'Kartu'}
+                        </div>
+                        <div className="font-display font-bold text-xl tabular-nums">
+                          {unitDoneCount}/{unit.lessons.length}
+                        </div>
+                      </div>
+                      {unitStageUnlocked && unitSeqLock && skipToThisUnitLesson ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClickSound(soundEnabled);
+                            onStartPhonicsLesson(skipToThisUnitLesson);
+                          }}
+                          className="py-2 px-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 border-b-4 border-violet-800 text-white font-display font-bold text-xs flex items-center gap-1.5 btn-tactile cursor-pointer whitespace-nowrap"
+                        >
+                          <Trophy className="w-3.5 h-3.5" />
+                          Tes Loncat Unit
+                        </button>
+                      ) : unitStageUnlocked && !unitReviewPassed && !unitPassedOrSkipped ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClickSound(soundEnabled);
+                            onStartPhonicsLesson(reviewLesson);
+                          }}
+                          className="py-2 px-3.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/35 text-white font-display font-bold text-xs flex items-center gap-1.5 btn-tactile cursor-pointer whitespace-nowrap"
+                        >
+                          <Trophy className="w-3.5 h-3.5" />
+                          Tes Loncat Unit
+                        </button>
+                      ) : null}
                     </div>
                   </div>
 
@@ -615,7 +711,7 @@ export function ReadingPanel({
                               <SafeImage
                                 src={unitIdx % 2 === 0 ? APP_IMAGES.taroCheer : APP_IMAGES.kokoStar}
                                 alt="Maskot pendamping phonics"
-                                className="w-full h-full object-contain animate-float-gentle"
+                                className="w-full h-full object-contain animate-float-gentle mix-blend-multiply"
                               />
                             </div>
                           )}
@@ -728,9 +824,24 @@ export function ReadingPanel({
                                 </div>
                               )}
                               {isStageUnlocked && seqLockReason ? (
-                                <div className="mt-3 p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 flex items-start gap-2">
-                                  <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                                  <span>{seqLockReason}</span>
+                                <div className="mt-3 space-y-2">
+                                  <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 flex items-start gap-2">
+                                    <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                                    <span>{seqLockReason}</span>
+                                  </div>
+                                  {skipToThisUnitLesson && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        playClickSound(soundEnabled);
+                                        onStartPhonicsLesson(skipToThisUnitLesson);
+                                      }}
+                                      className="w-full py-2.5 px-4 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 border-b-4 border-violet-800 text-white btn-tactile cursor-pointer"
+                                    >
+                                      <Trophy className="w-4 h-4" />
+                                      Tes Loncat Unit
+                                    </button>
+                                  )}
                                 </div>
                               ) : (
                                 <button
@@ -760,6 +871,8 @@ export function ReadingPanel({
                                       {isReview
                                         ? isCompleted
                                           ? 'Ulangi Ujian'
+                                          : unitDoneCount < unit.lessons.length
+                                          ? 'Tes Loncat Unit'
                                           : 'Mulai Ujian Penyegaran'
                                         : isCompleted
                                         ? 'Ulangi Pelajaran'

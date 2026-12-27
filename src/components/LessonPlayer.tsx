@@ -246,7 +246,7 @@ export function LessonPlayer({
       setFrameCount(0);
     }
     if (currentQ && voiceEnabled && !finished) {
-      speakIndonesian(currentQ.speakText ?? currentQ.prompt, true);
+      speakIndonesian(currentQ.speakText ?? currentQ.prompt, true, 0.98);
     }
     return () => {
       clearHopTimers();
@@ -302,14 +302,16 @@ export function LessonPlayer({
         accuracy >= 70
           ? 'Selamat! Kamu lulus ujian penyegaran. Unit berikutnya sudah terbuka!'
           : 'Bagus sudah mencoba. Yuk ulangi ujian penyegaran agar nilai mencapai tujuh puluh persen.',
-        true
+        true,
+        0.98
       );
     } else if (isUnitFinal) {
       speakIndonesian(
         perfect
           ? 'Luar biasa! Kamu menyelesaikan seluruh materi unit ini dengan sempurna!'
           : 'Pintar sekali! Semua pelajaran di unit ini selesai. Sekarang yuk ikut ujian penyegaran!',
-        true
+        true,
+        0.98
       );
     }
     return () => {
@@ -347,7 +349,7 @@ export function LessonPlayer({
     setTappedIndices(next);
     playTapPop(next.length - 1, soundEnabled);
     if (voiceEnabled) {
-      speakIndonesian(String(next.length), true);
+      speakIndonesian(String(next.length), true, 1.0);
     }
   };
 
@@ -417,9 +419,9 @@ export function LessonPlayer({
           <div className="w-36 h-36 mx-auto mb-3 animate-float-gentle">
             <SafeImage
               src={APP_IMAGES.kokoStar}
-              alt="Koko si burung hantu merayakan kemenangan"
+              alt="Maskot panda merah merayakan kemenangan"
               className="w-full h-full object-contain"
-              fallbackLabel="Koko"
+              fallbackLabel="Maskot"
             />
           </div>
 
@@ -551,7 +553,7 @@ export function LessonPlayer({
               type="button"
               onClick={() => {
                 playClickSound(soundEnabled);
-                speakIndonesian(currentQ.speakText ?? currentQ.prompt, true);
+                speakIndonesian(currentQ.speakText ?? currentQ.prompt, true, 0.98);
               }}
               className="w-11 h-11 rounded-2xl bg-sky-100 hover:bg-sky-200 border-b-4 border-sky-300 text-sky-700 flex items-center justify-center shrink-0 btn-tactile cursor-pointer"
               aria-label="Dengarkan soal"
@@ -711,7 +713,7 @@ export function LessonPlayer({
                                 const nextVal = Math.min(currentQ.maxSlots, frameCount + 1);
                                 setFrameCount(nextVal);
                                 playTapPop(nextVal - 1, soundEnabled);
-                                if (voiceEnabled) speakIndonesian(String(nextVal), true);
+                                if (voiceEnabled) speakIndonesian(String(nextVal), true, 1.0);
                               }
                             }}
                             className={`aspect-square rounded-xl border-2 flex items-center justify-center transition-colors cursor-pointer ${
@@ -761,7 +763,7 @@ export function LessonPlayer({
                       const nextVal = Math.min(currentQ.maxSlots, frameCount + 1);
                       setFrameCount(nextVal);
                       playTapPop(nextVal - 1, soundEnabled);
-                      if (voiceEnabled) speakIndonesian(String(nextVal), true);
+                      if (voiceEnabled) speakIndonesian(String(nextVal), true, 1.0);
                     }}
                     className="w-12 h-12 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 border-b-4 border-emerald-700 text-white flex items-center justify-center btn-tactile cursor-pointer"
                     aria-label="Tambah 1"

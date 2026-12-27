@@ -121,6 +121,12 @@ const DAGGER_ALIF_MAP: [string, string][] = [
   ['مٰلِكِ', 'مَالِكِ'],
 ];
 
+export type VoiceStyle = 'ceria' | 'lembut' | 'normal';
+
+const VOICE_STYLE_KEY = 'rintiklab_voice_style_v1';
+const PREFERRED_ID_VOICE_KEY = 'rintiklab_id_voice_uri_v1';
+const PREFERRED_AR_VOICE_KEY = 'rintiklab_ar_voice_uri_v1';
+
 const PREFERRED_AR_LOCALES = [
   'ar-sa',
   'ar-xa',
@@ -138,7 +144,7 @@ const PREFERRED_AR_VOICE_KEYWORDS = [
   'neural',
   'premium',
   'enhanced',
-  'google',
+  'online',
   'majed',
   'maged',
   'tarik',
@@ -148,14 +154,105 @@ const PREFERRED_AR_VOICE_KEYWORDS = [
   'laila',
   'layla',
   'hoda',
+  'salma',
+  'zariyah',
+  'hamdan',
+  'fahed',
 ];
+
+const WARM_ID_VOICE_KEYWORDS = [
+  'gadis',
+  'damayanti',
+  'siti',
+  'ayu',
+  'putri',
+  'rina',
+  'nina',
+  'natural',
+  'neural',
+  'online',
+  'premium',
+  'enhanced',
+  'wavenet',
+  'female',
+];
+
+const FLAT_ID_VOICE_KEYWORDS = [
+  'ardi',
+  'andika',
+  'male',
+  'google bahasa indonesia',
+];
+
+export function getVoiceStyle(): VoiceStyle {
+  if (typeof window === 'undefined') return 'ceria';
+  try {
+    const raw = window.localStorage.getItem(VOICE_STYLE_KEY);
+    if (raw === 'ceria' || raw === 'lembut' || raw === 'normal') return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return 'ceria';
+}
+
+export function setVoiceStyle(style: VoiceStyle): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(VOICE_STYLE_KEY, style);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getPreferredIdVoiceURI(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(PREFERRED_ID_VOICE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function setPreferredIdVoiceURI(uri: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (uri) {
+      window.localStorage.setItem(PREFERRED_ID_VOICE_KEY, uri);
+    } else {
+      window.localStorage.removeItem(PREFERRED_ID_VOICE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getPreferredArVoiceURI(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    return window.localStorage.getItem(PREFERRED_AR_VOICE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function setPreferredArVoiceURI(uri: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (uri) {
+      window.localStorage.setItem(PREFERRED_AR_VOICE_KEY, uri);
+    } else {
+      window.localStorage.removeItem(PREFERRED_AR_VOICE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function ensureVoicesWarmup(): void {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
   if (voicesListenerAttached) return;
   voicesListenerAttached = true;
   try {
-    // Trigger initial async voice discovery in Chrome/Android/Safari
     window.speechSynthesis.getVoices();
     window.speechSynthesis.addEventListener?.('voiceschanged', () => {
       window.speechSynthesis.getVoices();
@@ -167,9 +264,134 @@ function ensureVoicesWarmup(): void {
 
 ensureVoicesWarmup();
 
+function withLoadedVoices(reqId: number, run: (voices: SpeechSynthesisVoice[]) => void): void {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  ensureVoicesWarmup();
+
+  try {
+    const initial = window.speechSynthesis.getVoices();
+    if (initial.length > 0) {
+      run(initial);
+      return;
+    }
+
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      window.speechSynthesis.removeEventListener?.('voiceschanged', finish);
+      if (reqId !== speechRequestId) return;
+      run(window.speechSynthesis.getVoices());
+    };
+    window.speechSynthesis.addEventListener?.('voiceschanged', finish);
+    window.setTimeout(finish, 1200);
+  } catch {
+    // Gracefully skip speech when unavailable
+  }
+}
+
+function isIndonesianVoice(v: SpeechSynthesisVoice): boolean {
+  const lang = v.lang.toLowerCase().replace('_', '-');
+  const name = v.name.toLowerCase();
+  return (
+    lang.startsWith('id') ||
+    lang.startsWith('in') ||
+    name.includes('indonesia') ||
+    name.includes('bahasa') ||
+    name.includes('gadis') ||
+    name.includes('damayanti')
+  );
+}
+
+function isArabicVoice(v: SpeechSynthesisVoice): boolean {
+  const lang = v.lang.toLowerCase().replace('_', '-');
+  const name = v.name.toLowerCase();
+  return (
+    lang.startsWith('ar') ||
+    name.includes('arabic') ||
+    name.includes('عربي') ||
+    name.includes('majed') ||
+    name.includes('maged') ||
+    name.includes('tarik') ||
+    name.includes('tariq') ||
+    name.includes('laila') ||
+    name.includes('layla') ||
+    name.includes('hoda') ||
+    name.includes('naayf') ||
+    name.includes('shakir')
+  );
+}
+
+export function getAvailableIndonesianVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  try {
+    return window.speechSynthesis.getVoices().filter(isIndonesianVoice);
+  } catch {
+    return [];
+  }
+}
+
+export function getAvailableArabicVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+  try {
+    return window.speechSynthesis.getVoices().filter(isArabicVoice);
+  } catch {
+    return [];
+  }
+}
+
+function isNaturalWarmIndonesianVoice(v: SpeechSynthesisVoice | undefined): boolean {
+  if (!v) return false;
+  const name = v.name.toLowerCase();
+  return (
+    name.includes('gadis') ||
+    name.includes('damayanti') ||
+    name.includes('natural') ||
+    name.includes('neural') ||
+    name.includes('premium') ||
+    name.includes('enhanced') ||
+    name.includes('wavenet')
+  );
+}
+
+function pickBestIndonesianVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
+  const idVoices = voices.filter(isIndonesianVoice);
+  if (idVoices.length === 0) return undefined;
+
+  const preferredURI = getPreferredIdVoiceURI();
+  if (preferredURI) {
+    const manual = idVoices.find((v) => v.voiceURI === preferredURI);
+    if (manual) return manual;
+  }
+
+  const scoreVoice = (v: SpeechSynthesisVoice): number => {
+    const lang = v.lang.toLowerCase().replace('_', '-');
+    const name = v.name.toLowerCase();
+    let score = lang === 'id-id' || lang === 'in-id' ? 0 : 10;
+    if (WARM_ID_VOICE_KEYWORDS.some((kw) => name.includes(kw))) {
+      score -= 20;
+    }
+    if (FLAT_ID_VOICE_KEYWORDS.some((kw) => name.includes(kw))) {
+      score += 18;
+    }
+    if (v.localService) {
+      score -= 2;
+    }
+    return score;
+  };
+
+  return [...idVoices].sort((a, b) => scoreVoice(a) - scoreVoice(b))[0];
+}
+
 function pickBestArabicVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | undefined {
-  const arVoices = voices.filter((v) => v.lang.toLowerCase().startsWith('ar'));
+  const arVoices = voices.filter(isArabicVoice);
   if (arVoices.length === 0) return undefined;
+
+  const preferredURI = getPreferredArVoiceURI();
+  if (preferredURI) {
+    const manual = arVoices.find((v) => v.voiceURI === preferredURI);
+    if (manual) return manual;
+  }
 
   const scoreVoice = (v: SpeechSynthesisVoice): number => {
     const lang = v.lang.toLowerCase().replace('_', '-');
@@ -177,7 +399,7 @@ function pickBestArabicVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoi
     const localeIdx = PREFERRED_AR_LOCALES.indexOf(lang);
     let score = localeIdx === -1 ? 50 : localeIdx;
     if (PREFERRED_AR_VOICE_KEYWORDS.some((kw) => name.includes(kw))) {
-      score -= 12;
+      score -= 14;
     }
     if (v.localService) {
       score -= 1;
@@ -227,6 +449,26 @@ export function normalizeArabicForSpeech(rawText: string): { text: string; isSho
   return { text, isShort: countArabicBaseLetters(text) <= 2 };
 }
 
+function normalizeIndonesianForSpeech(rawText: string): string {
+  return rawText
+    // Math expressions read naturally instead of pausing awkwardly on dashes/symbols
+    .replace(/(\d+)\s*[–—]\s*(\d+)/g, '$1 sampai $2')
+    .replace(/(\d+)\s*-\s*(\d+)/g, '$1 kurang $2')
+    .replace(/\s*\+\s*/g, ' tambah ')
+    .replace(/(\d+)\s*[×x]\s*(\d+)/gi, '$1 kali $2')
+    .replace(/\s*÷\s*/g, ' bagi ')
+    .replace(/\s*=\s*\?/g, ' sama dengan berapa?')
+    .replace(/\s*=\s*/g, ' sama dengan ')
+    .replace(/:\s+/g, ', ')
+    .replace(/\s*\/\s*/g, ' atau ')
+    // Only turn letter-to-letter hyphens (e.g. "ma-ta") into soft pauses for phonics
+    .replace(/([a-zA-Z])\s*-\s*([a-zA-Z])/g, '$1, $2')
+    .replace(/\.{2,}|…/g, '.')
+    .replace(/[“”"'’`]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 function cleanFallbackForIndonesian(raw: string): string {
   return raw
     .replace(/\([^)]*\)/g, '')
@@ -236,88 +478,98 @@ function cleanFallbackForIndonesian(raw: string): string {
     .trim();
 }
 
-export function speakIndonesian(text: string, enabled = true, rate = 0.92): void {
-  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  try {
-    speechRequestId += 1;
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'id-ID';
-    utterance.rate = rate;
-    utterance.pitch = 1.04;
-    const voices = window.speechSynthesis.getVoices();
-    const idVoice = voices.find((v) => v.lang.toLowerCase().startsWith('id'));
-    if (idVoice) {
-      utterance.voice = idVoice;
-    }
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Gracefully skip speech when unavailable
+function resolveIndonesianProsody(
+  voice: SpeechSynthesisVoice | undefined,
+  baseRate: number
+): { rate: number; pitch: number } {
+  const style = getVoiceStyle();
+  const isWarm = isNaturalWarmIndonesianVoice(voice);
+
+  if (style === 'normal') {
+    return { rate: Math.max(0.88, Math.min(1.12, baseRate)), pitch: 1.0 };
   }
+  if (style === 'lembut') {
+    return {
+      rate: Math.max(0.86, Math.min(1.04, baseRate * 0.96)),
+      pitch: isWarm ? 1.03 : 1.06,
+    };
+  }
+  // 'ceria' (default): keep natural pace and gentle pitch so TTS finishes sentences cleanly without braking
+  return {
+    rate: Math.max(0.92, Math.min(1.08, baseRate * 1.02)),
+    pitch: isWarm ? 1.06 : 1.1,
+  };
+}
+
+export function speakIndonesian(text: string, enabled = true, rate = 0.96): void {
+  if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const cleaned = normalizeIndonesianForSpeech(text);
+  if (!cleaned) return;
+
+  const reqId = ++speechRequestId;
+
+  withLoadedVoices(reqId, (voices) => {
+    if (reqId !== speechRequestId) return;
+    try {
+      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+        window.speechSynthesis.cancel();
+      }
+      const idVoice = pickBestIndonesianVoice(voices);
+      const prosody = resolveIndonesianProsody(idVoice, rate);
+      const utterance = new SpeechSynthesisUtterance(cleaned);
+      // Force Indonesian locale so English voices aren't chosen accidentally
+      utterance.lang = idVoice?.lang ?? 'id-ID';
+      utterance.rate = prosody.rate;
+      utterance.pitch = prosody.pitch;
+      if (idVoice) {
+        utterance.voice = idVoice;
+      }
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Gracefully skip speech when unavailable
+    }
+  });
 }
 
 export function speakArabic(
   arabicText: string,
   enabled = true,
   fallbackLatin?: string,
-  rate?: number
+  rate?: number,
+  allowLatinFallback = false
 ): void {
   if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  ensureVoicesWarmup();
 
   const reqId = ++speechRequestId;
   const { text: spokenArabic, isShort } = normalizeArabicForSpeech(arabicText);
   if (!spokenArabic) return;
 
-  const targetRate = rate ?? (isShort ? 0.72 : 0.8);
+  const targetRate = rate ?? (isShort ? 0.7 : 0.78);
 
-  const runSpeak = (voices: SpeechSynthesisVoice[]) => {
+  withLoadedVoices(reqId, (voices) => {
     if (reqId !== speechRequestId) return;
     try {
       window.speechSynthesis.cancel();
       const arVoice = pickBestArabicVoice(voices);
-      // Only fall back to Indonesian if the browser finished listing voices and has ZERO Arabic voices
-      if (!arVoice && voices.length > 0 && fallbackLatin) {
-        speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.84);
+      // Keep Iqro strictly in Arabic unless caller explicitly opts into Latin fallback
+      if (!arVoice && allowLatinFallback && fallbackLatin) {
+        speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.82);
         return;
       }
       const utterance = new SpeechSynthesisUtterance(spokenArabic);
       utterance.lang = arVoice?.lang ?? 'ar-SA';
       utterance.rate = targetRate;
-      utterance.pitch = 1.0;
+      utterance.pitch = 1.04;
       if (arVoice) {
         utterance.voice = arVoice;
       }
       window.speechSynthesis.speak(utterance);
     } catch {
-      if (fallbackLatin) {
-        speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.84);
+      if (allowLatinFallback && fallbackLatin) {
+        speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.82);
       }
     }
-  };
-
-  try {
-    const initialVoices = window.speechSynthesis.getVoices();
-    if (initialVoices.length > 0) {
-      runSpeak(initialVoices);
-      return;
-    }
-
-    // Voices not populated yet: wait briefly for voiceschanged so we don't mistakenly skip an ar-* voice
-    let settled = false;
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      window.speechSynthesis.removeEventListener?.('voiceschanged', finish);
-      runSpeak(window.speechSynthesis.getVoices());
-    };
-    window.speechSynthesis.addEventListener?.('voiceschanged', finish);
-    window.setTimeout(finish, 350);
-  } catch {
-    if (fallbackLatin) {
-      speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.84);
-    }
-  }
+  });
 }
 
 export function stopSpeech(): void {

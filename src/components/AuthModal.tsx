@@ -115,7 +115,7 @@ export function AuthModal({
       }
     >
       {isScreen && (
-        <BrandLogo variant="stacked" size="lg" showTagline className="mb-5" />
+        <BrandLogo variant="stacked" size="lg" label="RINTIK FONDASI" colorful showMascot showTagline className="mb-5" />
       )}
 
       <div

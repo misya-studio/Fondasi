@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { APP_IMAGES } from '../data/assets';
-import { HIJAIYAH_LETTERS, IqroLessonNode, IqroQuestion } from '../data/iqroCurriculum';
+import { IqroLessonNode, IqroQuestion } from '../data/iqroCurriculum';
 import {
   playClickSound,
   playCorrectSound,
@@ -78,13 +78,13 @@ export function IqroLessonPlayer({
   const playQuestionAudio = (q: IqroQuestion, force = false) => {
     if (!force && !voiceEnabled) return;
     if (q.type === 'pick_latin') {
-      speakArabic(q.arabic, true, q.transliteration);
+      speakArabic(q.arabic, true);
     } else if (q.type === 'pick_arabic') {
-      speakArabic(q.speakArabic, true, q.latinClue);
+      speakArabic(q.speakArabic, true);
     } else if (q.type === 'identify_rule') {
-      speakArabic(q.arabic, true, q.transliteration);
+      speakArabic(q.arabic, true);
     } else {
-      speakArabic(q.isolatedLetter, true, q.letterName);
+      speakArabic(q.isolatedLetter, true);
     }
   };
 
@@ -464,29 +464,7 @@ export function IqroLessonPlayer({
                         playClickSound(soundEnabled);
                         setSelectedChoice(opt.value);
                         if (isArabicOption && voiceEnabled) {
-                          const matchedLetter = HIJAIYAH_LETTERS.find(
-                            (l) =>
-                              l.fathah === opt.value ||
-                              l.kasrah === opt.value ||
-                              l.dhammah === opt.value ||
-                              l.isolated === opt.value ||
-                              l.initial === opt.value ||
-                              l.medial === opt.value ||
-                              l.final === opt.value
-                          );
-                          const fallback =
-                            currentQ.type === 'match_form'
-                              ? matchedLetter?.name
-                              : opt.value === currentQ.answer
-                              ? currentQ.latinClue
-                              : matchedLetter
-                              ? matchedLetter.kasrah === opt.value
-                                ? matchedLetter.kasrahLatin
-                                : matchedLetter.dhammah === opt.value
-                                ? matchedLetter.dhammahLatin
-                                : matchedLetter.fathahLatin
-                              : undefined;
-                          speakArabic(opt.value, true, fallback);
+                          speakArabic(opt.value, true);
                         }
                       }}
                       dir={isArabicOption ? 'rtl' : 'ltr'}

@@ -29,11 +29,13 @@ import { IqroProgress } from '../types/math';
 import { isIqroVolumeUnlocked } from '../utils/access';
 import {
   buildIqroUnitReviewLesson,
+  buildIqroVolumeSkipLesson,
   getLessonSequentialLockReason,
   getUnitReviewId,
   getUnitSequentialLockReason,
   isReviewLessonId,
   isReviewPassed,
+  isUnitPassedOrSkipped,
   REVIEW_PASS_ACCURACY,
 } from '../utils/progression';
 import { playClickSound, speakArabic } from '../utils/sound';
@@ -106,16 +108,28 @@ export function IqroPanel({
   const activeLessons = activeVolumeStat.lessons;
   let currentActiveId: string | null = null;
   for (const unit of visibleUnits) {
+    if (isUnitPassedOrSkipped(IQRO_UNITS, unit.id, completedIqro)) continue;
     const firstIncomplete = unit.lessons.find((l) => !completedIqro[l.id]);
     if (firstIncomplete) {
       currentActiveId = firstIncomplete.id;
       break;
     }
-    if (!isReviewPassed(completedIqro, unit.id)) {
-      currentActiveId = getUnitReviewId(unit.id);
-      break;
-    }
+    currentActiveId = getUnitReviewId(unit.id);
+    break;
   }
+
+  const activeVolumeUnlocked = isIqroVolumeUnlocked(selectedVolume, hasFullAccess);
+  const firstActiveVolumeUnit = visibleUnits[0];
+  const isActiveVolumeSeqLocked = Boolean(
+    firstActiveVolumeUnit &&
+      getUnitSequentialLockReason(IQRO_UNITS, firstActiveVolumeUnit.id, completedIqro)
+  );
+  const prevVolumeUnits =
+    selectedVolume > 1 ? getIqroUnitsByVolume((selectedVolume - 1) as IqroVolume) : [];
+  const activeVolumeSkipLesson =
+    activeVolumeUnlocked && isActiveVolumeSeqLocked
+      ? buildIqroVolumeSkipLesson(prevVolumeUnits, activeVolumeStat.meta.shortLabel)
+      : null;
 
   const lessonIndexMap = new Map<string, number>();
   activeLessons.forEach((l, i) => lessonIndexMap.set(l.id, i));
@@ -215,8 +229,18 @@ export function IqroPanel({
               {volumeStats.map(({ meta, units, lessons, done }) => {
                 const active = selectedVolume === meta.volume;
                 const volUnlocked = isIqroVolumeUnlocked(meta.volume, hasFullAccess);
-                const complete = done === lessons.length && lessons.length > 0;
-                const pct = Math.round((done / Math.max(lessons.length, 1)) * 100);
+                const complete =
+                  (done === lessons.length && lessons.length > 0) ||
+                  (units.length > 0 &&
+                    isUnitPassedOrSkipped(
+                      IQRO_UNITS,
+                      units[units.length - 1].id,
+                      completedIqro
+                    ));
+                const volSeqLocked = Boolean(
+                  units[0] && getUnitSequentialLockReason(IQRO_UNITS, units[0].id, completedIqro)
+                );
+                const pct = complete ? 100 : Math.round((done / Math.max(lessons.length, 1)) * 100);
                 return (
                   <button
                     key={meta.volume}
@@ -240,11 +264,23 @@ export function IqroPanel({
                           active ? 'text-emerald-800' : 'text-slate-800'
                         }`}
                       >
-                        {!volUnlocked && <Lock className="w-3 h-3 text-amber-600 shrink-0" />}
+                        {(!volUnlocked || volSeqLocked) && (
+                          <Lock
+                            className={`w-3 h-3 shrink-0 ${
+                              !volUnlocked ? 'text-amber-600' : 'text-slate-400'
+                            }`}
+                          />
+                        )}
                         {meta.shortLabel}
                       </span>
                       <span className="text-[10px] font-bold text-slate-500 tabular-nums shrink-0">
-                        {complete ? 'Tuntas' : volUnlocked ? `${done}/${lessons.length}` : 'Pro'}
+                        {complete
+                          ? 'Lulus'
+                          : !volUnlocked
+                          ? 'Pro'
+                          : volSeqLocked
+                          ? 'Tes'
+                          : `${done}/${lessons.length}`}
                       </span>
                     </div>
                     <div className="text-[10px] font-medium text-slate-500 truncate">
@@ -261,26 +297,57 @@ export function IqroPanel({
               })}
             </div>
 
-            <p className="text-xs text-slate-600 px-1">
-              <span className="font-bold text-emerald-700">
-                {activeVolumeStat.meta.label}:
-              </span>{' '}
-              {activeVolumeStat.meta.description}
-            </p>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+              <p className="text-xs text-slate-600">
+                <span className="font-bold text-emerald-700">
+                  {activeVolumeStat.meta.label}:
+                </span>{' '}
+                {activeVolumeStat.meta.description}
+              </p>
+              {activeVolumeSkipLesson && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    playClickSound(soundEnabled);
+                    onStartIqroLesson(activeVolumeSkipLesson);
+                  }}
+                  className="py-2 px-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 border-b-4 border-violet-800 text-white font-display font-bold text-xs flex items-center justify-center gap-1.5 btn-tactile cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Trophy className="w-3.5 h-3.5" />
+                  Tes Loncat ke {activeVolumeStat.meta.shortLabel}
+                </button>
+              )}
+            </div>
           </section>
 
           {/* Winding Unit Path inside selected Iqro Volume */}
           <div className="space-y-8">
             {visibleUnits.map((unit, unitIdx) => {
+              const allUnitIdx = IQRO_UNITS.findIndex((u) => u.id === unit.id);
+              const prevUnit = allUnitIdx > 0 ? IQRO_UNITS[allUnitIdx - 1] : null;
+              const unitVolUnlocked = isIqroVolumeUnlocked(unit.volume, hasFullAccess);
               const unitSeqLock = getUnitSequentialLockReason(
                 IQRO_UNITS,
                 unit.id,
                 completedIqro
               );
               const reviewLesson = buildIqroUnitReviewLesson(unit);
+              const skipToThisUnitLesson =
+                prevUnit && unitVolUnlocked
+                  ? {
+                      ...buildIqroUnitReviewLesson(prevUnit),
+                      title: `Tes Loncat ke Unit ${unitIdx + 1}`,
+                      subtitle: `Lulus min. ${REVIEW_PASS_ACCURACY}% untuk langsung membuka ${unit.title}`,
+                    }
+                  : null;
               const unitNodes: IqroLessonNode[] = [...unit.lessons, reviewLesson];
               const unitDoneCount = unit.lessons.filter((l) => completedIqro[l.id]).length;
               const unitReviewPassed = isReviewPassed(completedIqro, unit.id);
+              const unitPassedOrSkipped = isUnitPassedOrSkipped(
+                IQRO_UNITS,
+                unit.id,
+                completedIqro
+              );
 
               return (
                 <section key={unit.id} id={unit.id} className="space-y-6">
@@ -303,13 +370,40 @@ export function IqroPanel({
                         {unitSeqLock ?? unit.capaian}
                       </p>
                     </div>
-                    <div className="hidden sm:flex flex-col items-end shrink-0 text-right">
-                      <span className="text-xs font-semibold text-white/80">
-                        {unitReviewPassed ? 'Lulus' : 'Kartu'}
-                      </span>
-                      <span className="font-display font-bold text-xl tabular-nums">
-                        {unitDoneCount}/{unit.lessons.length}
-                      </span>
+                    <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 text-right">
+                      <div className="hidden sm:block">
+                        <div className="text-xs font-semibold text-white/80">
+                          {unitPassedOrSkipped ? 'Lulus' : 'Kartu'}
+                        </div>
+                        <div className="font-display font-bold text-xl tabular-nums">
+                          {unitDoneCount}/{unit.lessons.length}
+                        </div>
+                      </div>
+                      {unitVolUnlocked && unitSeqLock && skipToThisUnitLesson ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClickSound(soundEnabled);
+                            onStartIqroLesson(skipToThisUnitLesson);
+                          }}
+                          className="py-2 px-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 border-b-4 border-violet-800 text-white font-display font-bold text-xs flex items-center gap-1.5 btn-tactile cursor-pointer whitespace-nowrap"
+                        >
+                          <Trophy className="w-3.5 h-3.5" />
+                          Tes Loncat Unit
+                        </button>
+                      ) : unitVolUnlocked && !unitReviewPassed && !unitPassedOrSkipped ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            playClickSound(soundEnabled);
+                            onStartIqroLesson(reviewLesson);
+                          }}
+                          className="py-2 px-3.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/35 text-white font-display font-bold text-xs flex items-center gap-1.5 btn-tactile cursor-pointer whitespace-nowrap"
+                        >
+                          <Trophy className="w-3.5 h-3.5" />
+                          Tes Loncat Unit
+                        </button>
+                      ) : null}
                     </div>
                   </div>
 
@@ -471,9 +565,24 @@ export function IqroPanel({
                                 </div>
                               )}
                               {isVolUnlocked && seqLockReason ? (
-                                <div className="mt-3 p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 flex items-start gap-2">
-                                  <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                                  <span>{seqLockReason}</span>
+                                <div className="mt-3 space-y-2">
+                                  <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 flex items-start gap-2">
+                                    <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                                    <span>{seqLockReason}</span>
+                                  </div>
+                                  {skipToThisUnitLesson && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        playClickSound(soundEnabled);
+                                        onStartIqroLesson(skipToThisUnitLesson);
+                                      }}
+                                      className="w-full py-2.5 px-4 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 border-b-4 border-violet-800 text-white btn-tactile cursor-pointer"
+                                    >
+                                      <Trophy className="w-4 h-4" />
+                                      Tes Loncat Unit
+                                    </button>
+                                  )}
                                 </div>
                               ) : (
                                 <button
@@ -503,6 +612,8 @@ export function IqroPanel({
                                       {isReview
                                         ? isCompleted
                                           ? 'Ulangi Ujian'
+                                          : unitDoneCount < unit.lessons.length
+                                          ? 'Tes Loncat Unit'
                                           : 'Mulai Ujian Penyegaran'
                                         : isCompleted
                                         ? 'Ulangi Kartu'
@@ -536,7 +647,7 @@ export function IqroPanel({
                   onClick={() => {
                     playClickSound(soundEnabled);
                     const hd = getHarakatDisplay(activeLetter);
-                    speakArabic(hd.ar, true, `${activeLetter.name}, ${hd.lat}`);
+                    speakArabic(hd.ar, true);
                   }}
                   className="w-24 h-24 rounded-2xl bg-emerald-50 border-2 border-emerald-300 flex items-center justify-center shrink-0 btn-tactile cursor-pointer"
                   aria-label={`Dengarkan huruf ${activeLetter.name}`}
@@ -558,7 +669,7 @@ export function IqroPanel({
                       onClick={() => {
                         playClickSound(soundEnabled);
                         const hd = getHarakatDisplay(activeLetter);
-                        speakArabic(hd.ar, true, `${activeLetter.name}, ${hd.lat}`);
+                        speakArabic(hd.ar, true);
                       }}
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-xs font-bold text-emerald-800 cursor-pointer"
                     >
@@ -652,7 +763,7 @@ export function IqroPanel({
                     playClickSound(soundEnabled);
                     setActiveLetter(entry);
                     if (voiceEnabled) {
-                      speakArabic(hd.ar, true, hd.lat);
+                      speakArabic(hd.ar, true);
                     }
                   }}
                   className={`relative p-3 rounded-2xl border-2 border-b-4 transition-all btn-tactile cursor-pointer flex flex-col items-center gap-0.5 ${

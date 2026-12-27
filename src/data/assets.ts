@@ -2,8 +2,8 @@ import { BadgeDefinition, ItemKind, ShapeColor, ShapeKind } from '../types/math'
 import { withBase } from '../utils/basePath';
 
 export const APP_IMAGES = {
-  taroCheer: withBase('src/assets/images/mascot_koko_cheer_1798129739917.jpg'),
-  kokoStar: withBase('src/assets/images/mascot_koko_star_1798129740618.jpg'),
+  taroCheer: withBase('src/assets/images/mascot_panda_cheer_1798363820351.jpg'),
+  kokoStar: withBase('src/assets/images/mascot_panda_star_1798363818840.jpg'),
   trackTka: withBase('src/assets/images/track_tka_garden_1798129741985.jpg'),
   trackTkb: withBase('src/assets/images/track_tkb_shapes_1798129739912.jpg'),
   trackSd1: withBase('src/assets/images/track_sd1_explorer_1798129740772.jpg'),

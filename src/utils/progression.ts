@@ -120,12 +120,68 @@ export function buildIqroUnitReviewLesson(unit: IqroUnitDefinition): IqroLessonN
   };
 }
 
+export function buildPhonicsStageSkipLesson(
+  prevStageUnits: PhonicsUnitDefinition[],
+  targetStageLabel: string
+): PhonicsLessonNode | null {
+  if (prevStageUnits.length === 0) return null;
+  const lastPrevUnit = prevStageUnits[prevStageUnits.length - 1];
+  const allPrevQuestions = prevStageUnits.map((u) => u.lessons.flatMap((l) => l.questions));
+  const sampled = sampleQuestionsRoundRobin(allPrevQuestions, 6).map((q, idx) => ({
+    ...q,
+    id: `${lastPrevUnit.id}-skip-q-${idx}-${q.id}`,
+  }));
+
+  return {
+    id: getUnitReviewId(lastPrevUnit.id),
+    unitId: lastPrevUnit.id,
+    title: `Tes Loncat ke ${targetStageLabel}`,
+    subtitle: `Lulus min. ${REVIEW_PASS_ACCURACY}% untuk langsung membuka ${targetStageLabel}`,
+    xpReward: 40,
+    icon: 'trophy',
+    questions: sampled,
+  };
+}
+
+export function buildIqroVolumeSkipLesson(
+  prevVolumeUnits: IqroUnitDefinition[],
+  targetVolumeLabel: string
+): IqroLessonNode | null {
+  if (prevVolumeUnits.length === 0) return null;
+  const lastPrevUnit = prevVolumeUnits[prevVolumeUnits.length - 1];
+  const allPrevQuestions = prevVolumeUnits.map((u) => u.lessons.flatMap((l) => l.questions));
+  const sampled = sampleQuestionsRoundRobin(allPrevQuestions, 6).map((q, idx) => ({
+    ...q,
+    id: `${lastPrevUnit.id}-skip-q-${idx}-${q.id}`,
+  }));
+
+  return {
+    id: getUnitReviewId(lastPrevUnit.id),
+    unitId: lastPrevUnit.id,
+    title: `Tes Loncat ke ${targetVolumeLabel}`,
+    subtitle: `Lulus min. ${REVIEW_PASS_ACCURACY}% untuk langsung membuka ${targetVolumeLabel}`,
+    xpReward: 40,
+    icon: 'trophy',
+    questions: sampled,
+  };
+}
+
 type OrderedUnitLike = {
   id: string;
   title: string;
   order?: number;
   lessons: { id: string; title: string }[];
 };
+
+export function isUnitPassedOrSkipped(
+  orderedUnits: OrderedUnitLike[],
+  unitId: string,
+  completedMap: Record<string, LessonCompletion> | undefined
+): boolean {
+  const uIdx = orderedUnits.findIndex((u) => u.id === unitId);
+  if (uIdx < 0) return false;
+  return orderedUnits.slice(uIdx).some((u) => isReviewPassed(completedMap, u.id));
+}
 
 export function isUnitSequentiallyUnlocked(
   orderedUnits: OrderedUnitLike[],
@@ -135,7 +191,9 @@ export function isUnitSequentiallyUnlocked(
   const uIdx = orderedUnits.findIndex((u) => u.id === unitId);
   if (uIdx <= 0) return true;
   const prevUnit = orderedUnits[uIdx - 1];
-  return isReviewPassed(completedMap, prevUnit.id);
+  if (isReviewPassed(completedMap, prevUnit.id)) return true;
+  // Also unlock if the child passed this unit or any later unit via a skip exam
+  return orderedUnits.slice(uIdx).some((u) => isReviewPassed(completedMap, u.id));
 }
 
 export function getUnitSequentialLockReason(
@@ -143,12 +201,11 @@ export function getUnitSequentialLockReason(
   unitId: string,
   completedMap: Record<string, LessonCompletion> | undefined
 ): string | null {
+  if (isUnitSequentiallyUnlocked(orderedUnits, unitId, completedMap)) return null;
   const uIdx = orderedUnits.findIndex((u) => u.id === unitId);
-  if (uIdx <= 0) return null;
   const prevUnit = orderedUnits[uIdx - 1];
-  if (isReviewPassed(completedMap, prevUnit.id)) return null;
   const label = prevUnit.order ? `Unit ${prevUnit.order}` : prevUnit.title;
-  return `Lulus Ujian Penyegaran ${label} (min. ${REVIEW_PASS_ACCURACY}%) dulu untuk membuka unit ini.`;
+  return `Lulus Tes Ujian ${label} (min. ${REVIEW_PASS_ACCURACY}%) untuk langsung membuka unit ini.`;
 }
 
 export function getLessonSequentialLockReason(
@@ -163,15 +220,18 @@ export function getLessonSequentialLockReason(
 
   if (!unit) return null;
 
-  const unitReason = getUnitSequentialLockReason(orderedUnits, unit.id, completedMap);
-  if (unitReason) return unitReason;
-
+  // Every unit review/skip exam is always playable so advanced children can jump ahead
   if (isReview) {
-    if (!isUnitLessonsComplete(unit, completedMap)) {
-      return 'Selesaikan semua kartu di unit ini dulu sebelum ikut Ujian Penyegaran.';
-    }
     return null;
   }
+
+  // If this unit was already passed or bypassed via a later skip exam, all cards inside are open
+  if (isUnitPassedOrSkipped(orderedUnits, unit.id, completedMap)) {
+    return null;
+  }
+
+  const unitReason = getUnitSequentialLockReason(orderedUnits, unit.id, completedMap);
+  if (unitReason) return unitReason;
 
   const lIdx = unit.lessons.findIndex((l) => l.id === lessonId);
   if (lIdx <= 0) return null;

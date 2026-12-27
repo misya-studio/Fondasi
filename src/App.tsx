@@ -656,7 +656,7 @@ export default function App() {
   if (isStandaloneApp && authLoading && !showLanding) {
     return (
       <div className="min-h-screen bg-[#F6F9FC] flex flex-col items-center justify-center gap-4 p-6">
-        <BrandLogo variant="stacked" size="lg" showTagline />
+        <BrandLogo variant="stacked" size="lg" label="RINTIK FONDASI" colorful showMascot showTagline />
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-500">
           <Loader2 className="w-4 h-4 animate-spin text-sky-500" />
           <span>Menyiapkan ruang belajar...</span>
@@ -886,9 +886,9 @@ export default function App() {
             playClickSound(progress.soundEnabled);
             setActiveTab('path');
           }}
-          className="px-2 mb-7 text-left cursor-pointer"
+          className="px-2 mb-6 flex justify-center w-full cursor-pointer"
         >
-          <BrandLogo size="lg" />
+          <BrandLogo variant="stacked" size="md" label="RINTIK FONDASI" colorful showMascot />
         </button>
 
         <nav className="space-y-2 flex-1" aria-label="Navigasi utama">
@@ -970,9 +970,9 @@ export default function App() {
             window.scrollTo({ top: 0 });
           }}
           className="whitespace-nowrap shrink-0 cursor-pointer"
-          aria-label="Rintik Lab"
+          aria-label="Rintik Fondasi"
         >
-          <BrandLogo size="sm" />
+          <BrandLogo size="sm" label="RINTIK FONDASI" colorful showMascot />
         </button>
         <div className="flex items-center gap-1.5 sm:gap-2.5 text-xs sm:text-sm font-display font-bold tabular-nums shrink-0">
           <span className="hidden sm:flex items-center gap-1 text-orange-500">

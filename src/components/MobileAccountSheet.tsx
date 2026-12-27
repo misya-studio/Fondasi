@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Crown,
   ExternalLink,
@@ -19,6 +19,18 @@ import { useAuth } from '../contexts/AuthContext';
 import { UserProgress } from '../types/math';
 import { getSubscriptionBadge } from '../utils/access';
 import { getAvatarColorMeta, getChildInitials } from '../utils/children';
+import {
+  getAvailableArabicVoices,
+  getAvailableIndonesianVoices,
+  getPreferredArVoiceURI,
+  getPreferredIdVoiceURI,
+  getVoiceStyle,
+  setPreferredArVoiceURI,
+  setPreferredIdVoiceURI,
+  setVoiceStyle,
+  speakIndonesian,
+  VoiceStyle,
+} from '../utils/sound';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface MobileAccountSheetProps {
@@ -62,6 +74,24 @@ export function MobileAccountSheet({
     refreshVerificationStatus,
   } = useAuth();
   const [verifyMsg, setVerifyMsg] = useState('');
+  const [voiceStyle, setVoiceStyleState] = useState<VoiceStyle>(() => getVoiceStyle());
+  const [idVoices, setIdVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [arVoices, setArVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [selectedIdVoice, setSelectedIdVoice] = useState<string>(() => getPreferredIdVoiceURI());
+  const [selectedArVoice, setSelectedArVoice] = useState<string>(() => getPreferredArVoiceURI());
+
+  useEffect(() => {
+    const syncVoices = () => {
+      setIdVoices(getAvailableIndonesianVoices());
+      setArVoices(getAvailableArabicVoices());
+    };
+    syncVoices();
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.addEventListener?.('voiceschanged', syncVoices);
+      return () => window.speechSynthesis.removeEventListener?.('voiceschanged', syncVoices);
+    }
+    return undefined;
+  }, []);
 
   const badge = getSubscriptionBadge(profile, isAdmin);
   const maxDevices = profile?.maxDevices ?? 2;
@@ -336,6 +366,88 @@ export function MobileAccountSheet({
               {progress.voiceEnabled ? 'Aktif' : 'Mati'}
             </span>
           </button>
+
+          {progress.voiceEnabled && (
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-700">Gaya Suara Anak</span>
+                <button
+                  type="button"
+                  onClick={() => speakIndonesian('Halo, yuk belajar membaca bersama!', true, 0.86)}
+                  className="text-[11px] font-bold text-sky-700 hover:text-sky-900 cursor-pointer"
+                >
+                  Tes Suara
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'ceria', label: 'Ceria' },
+                    { id: 'lembut', label: 'Lembut' },
+                    { id: 'normal', label: 'Normal' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      setVoiceStyle(opt.id);
+                      setVoiceStyleState(opt.id);
+                      speakIndonesian('Halo, yuk belajar membaca!', true, 0.86);
+                    }}
+                    className={`py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      voiceStyle === opt.id
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {idVoices.length > 1 && (
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-slate-500">Suara Bahasa Indonesia</span>
+                  <select
+                    value={selectedIdVoice}
+                    onChange={(e) => {
+                      setPreferredIdVoiceURI(e.target.value);
+                      setSelectedIdVoice(e.target.value);
+                      speakIndonesian('Halo, suara sudah diganti!', true, 0.86);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-700"
+                  >
+                    <option value="">Otomatis (Paling Ramah Anak)</option>
+                    {idVoices.map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {arVoices.length > 1 && (
+                <label className="block space-y-1">
+                  <span className="text-[11px] font-semibold text-slate-500">Suara Bahasa Arab (Iqro)</span>
+                  <select
+                    value={selectedArVoice}
+                    onChange={(e) => {
+                      setPreferredArVoiceURI(e.target.value);
+                      setSelectedArVoice(e.target.value);
+                    }}
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-700"
+                  >
+                    <option value="">Otomatis (Bahasa Arab)</option>
+                    {arVoices.map((v) => (
+                      <option key={v.voiceURI} value={v.voiceURI}>
+                        {v.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
 
           <PWAInstallButton variant="row" />
 

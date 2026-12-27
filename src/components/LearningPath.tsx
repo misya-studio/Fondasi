@@ -40,6 +40,7 @@ import {
   getUnitSequentialLockReason,
   isReviewLessonId,
   isReviewPassed,
+  isUnitPassedOrSkipped,
   REVIEW_PASS_ACCURACY,
 } from '../utils/progression';
 import { playClickSound } from '../utils/sound';
@@ -121,15 +122,14 @@ export function LearningPath({
 
   let currentActiveId: string | null = null;
   for (const unit of semesterUnits) {
+    if (isUnitPassedOrSkipped(allUnits, unit.id, completedLessons)) continue;
     const firstIncomplete = unit.lessons.find((l) => !completedLessons[l.id]);
     if (firstIncomplete) {
       currentActiveId = firstIncomplete.id;
       break;
     }
-    if (!isReviewPassed(completedLessons, unit.id)) {
-      currentActiveId = getUnitReviewId(unit.id);
-      break;
-    }
+    currentActiveId = getUnitReviewId(unit.id);
+    break;
   }
 
   const lessonIndexMap = new Map<string, number>();
@@ -226,7 +226,7 @@ export function LearningPath({
           <div className="w-16 h-16 sm:w-20 sm:h-20 shrink-0">
             <SafeImage
               src={APP_IMAGES.taroCheer}
-              alt="Taro menyapa di jalur belajar"
+              alt="Maskot panda merah menyapa di jalur belajar"
               className="w-full h-full object-contain"
             />
           </div>
@@ -282,7 +282,9 @@ export function LearningPath({
           {semesterUnits.map((unit) => {
             const doneCount = unit.lessons.filter((l) => completedLessons[l.id]).length;
             const unitReviewPassed = isReviewPassed(completedLessons, unit.id);
-            const unitComplete = doneCount === unit.lessons.length && unitReviewPassed;
+            const unitComplete =
+              unitReviewPassed ||
+              isUnitPassedOrSkipped(allUnits, unit.id, completedLessons);
             const isSelected = selectedUnitFilter === unit.id;
             const unitUnlocked = isMathUnitUnlocked(unit.id, hasFullAccess);
             const unitSeqLock = getUnitSequentialLockReason(allUnits, unit.id, completedLessons);
@@ -299,7 +301,7 @@ export function LearningPath({
                     : unitComplete
                     ? 'bg-amber-50 border-amber-300 text-amber-900'
                     : unitSeqLock && unitUnlocked
-                    ? 'bg-slate-50 border-slate-200 text-slate-400'
+                    ? 'bg-slate-50 border-slate-200 text-slate-500 hover:border-violet-300'
                     : 'bg-slate-50 border-slate-200 hover:border-slate-300 text-slate-700'
                 }`}
               >
@@ -316,7 +318,7 @@ export function LearningPath({
                       : !unitUnlocked
                       ? 'Pro'
                       : unitSeqLock
-                      ? 'Kunci'
+                      ? 'Tes'
                       : doneCount === unit.lessons.length
                       ? 'Ujian'
                       : `${doneCount}/${unit.lessons.length}`}
@@ -334,11 +336,23 @@ export function LearningPath({
       {/* Units & Winding Learning Nodes */}
       <div className="space-y-8">
         {visibleUnits.map((unit, unitIdx) => {
+          const allUnitIdx = allUnits.findIndex((u) => u.id === unit.id);
+          const prevUnit = allUnitIdx > 0 ? allUnits[allUnitIdx - 1] : null;
+          const unitPaywallUnlocked = isMathUnitUnlocked(unit.id, hasFullAccess);
           const unitSeqLock = getUnitSequentialLockReason(allUnits, unit.id, completedLessons);
           const reviewLesson = buildMathUnitReviewLesson(unit);
+          const skipToThisUnitLesson =
+            prevUnit && unitPaywallUnlocked
+              ? {
+                  ...buildMathUnitReviewLesson(prevUnit),
+                  title: `Tes Loncat ke Unit ${unit.order}`,
+                  subtitle: `Uji materi Unit ${prevUnit.order} (lulus min. ${REVIEW_PASS_ACCURACY}%) untuk langsung membuka Unit ${unit.order}`,
+                }
+              : null;
           const unitNodes: LessonNode[] = [...unit.lessons, reviewLesson];
           const unitDoneCount = unit.lessons.filter((l) => completedLessons[l.id]).length;
           const unitReviewPassed = isReviewPassed(completedLessons, unit.id);
+          const unitPassedOrSkipped = isUnitPassedOrSkipped(allUnits, unit.id, completedLessons);
 
           return (
             <section key={unit.id} id={unit.id} className="space-y-6">
@@ -362,13 +376,40 @@ export function LearningPath({
                     {unitSeqLock ?? unit.capaian}
                   </p>
                 </div>
-                <div className="hidden sm:flex flex-col items-end shrink-0 text-right">
-                  <span className="text-xs font-semibold text-white/80">
-                    {unitReviewPassed ? 'Lulus' : 'Selesai'}
-                  </span>
-                  <span className="font-display font-bold text-xl tabular-nums">
-                    {unitDoneCount}/{unit.lessons.length}
-                  </span>
+                <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 text-right">
+                  <div className="hidden sm:block">
+                    <div className="text-xs font-semibold text-white/80">
+                      {unitPassedOrSkipped ? 'Lulus' : 'Selesai'}
+                    </div>
+                    <div className="font-display font-bold text-xl tabular-nums">
+                      {unitDoneCount}/{unit.lessons.length}
+                    </div>
+                  </div>
+                  {unitPaywallUnlocked && unitSeqLock && skipToThisUnitLesson ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound(soundEnabled);
+                        onStartLesson(skipToThisUnitLesson);
+                      }}
+                      className="py-2 px-3.5 rounded-xl bg-violet-600 hover:bg-violet-500 border-b-4 border-violet-800 text-white font-display font-bold text-xs flex items-center gap-1.5 btn-tactile cursor-pointer whitespace-nowrap"
+                    >
+                      <Trophy className="w-3.5 h-3.5" />
+                      Tes Loncat ke Unit {unit.order}
+                    </button>
+                  ) : unitPaywallUnlocked && !unitReviewPassed && !unitPassedOrSkipped ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        playClickSound(soundEnabled);
+                        onStartLesson(reviewLesson);
+                      }}
+                      className="py-2 px-3.5 rounded-xl bg-white/20 hover:bg-white/30 border border-white/35 text-white font-display font-bold text-xs flex items-center gap-1.5 btn-tactile cursor-pointer whitespace-nowrap"
+                    >
+                      <Trophy className="w-3.5 h-3.5" />
+                      Tes Loncat Unit
+                    </button>
+                  ) : null}
                 </div>
               </div>
 
@@ -436,7 +477,7 @@ export function LearningPath({
                           <SafeImage
                             src={unitIdx % 2 === 0 ? APP_IMAGES.kokoStar : APP_IMAGES.taroCheer}
                             alt="Maskot pendamping belajar"
-                            className="w-full h-full object-contain animate-float-gentle"
+                            className="w-full h-full object-contain animate-float-gentle mix-blend-multiply"
                           />
                         </div>
                       )}
@@ -544,9 +585,24 @@ export function LearningPath({
                             </div>
                           )}
                           {isPaywallUnlocked && seqLockReason ? (
-                            <div className="mt-3 p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 flex items-start gap-2">
-                              <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                              <span>{seqLockReason}</span>
+                            <div className="mt-3 space-y-2">
+                              <div className="p-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-600 flex items-start gap-2">
+                                <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                                <span>{seqLockReason}</span>
+                              </div>
+                              {skipToThisUnitLesson && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    playClickSound(soundEnabled);
+                                    onStartLesson(skipToThisUnitLesson);
+                                  }}
+                                  className="w-full py-2.5 px-4 rounded-xl font-display font-bold text-sm flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-500 border-b-4 border-violet-800 text-white btn-tactile cursor-pointer"
+                                >
+                                  <Trophy className="w-4 h-4" />
+                                  Tes Loncat ke Unit {unit.order}
+                                </button>
+                              )}
                             </div>
                           ) : (
                             <button
@@ -576,6 +632,8 @@ export function LearningPath({
                                   {isReview
                                     ? isCompleted
                                       ? 'Ulangi Ujian'
+                                      : unitDoneCount < unit.lessons.length
+                                      ? 'Tes Loncat Unit'
                                       : 'Mulai Ujian Penyegaran'
                                     : isCompleted
                                     ? 'Ulangi Pelajaran'

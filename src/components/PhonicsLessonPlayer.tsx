@@ -260,7 +260,7 @@ export function PhonicsLessonPlayer({
           <div className="w-36 h-36 mx-auto mb-3 animate-float-gentle">
             <SafeImage
               src={APP_IMAGES.kokoStar}
-              alt="Koko merayakan pelajaran Phonics selesai"
+              alt="Maskot panda merah merayakan pelajaran Phonics selesai"
               className="w-full h-full object-contain"
               fallbackLabel="Phonics"
             />

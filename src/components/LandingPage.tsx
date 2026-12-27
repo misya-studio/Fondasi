@@ -128,14 +128,14 @@ export function LandingPage({
   return (
     <div className="min-h-screen bg-[#F6F9FC] text-slate-800 flex flex-col">
       {/* Top Bar Contract: 3 clean zones separated by gap-8 */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-white/95 via-white/95 to-amber-50/70 backdrop-blur border-b border-slate-200">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">
           <a
             href="#beranda"
             aria-label="Rintik Lab : Fondasi"
             className="whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-md"
           >
-            <BrandLogo size="md" label="Rintik Lab : Fondasi" />
+            <BrandLogo size="md" label="RINTIK FONDASI" colorful showMascot />
           </a>
 
           <nav
@@ -900,7 +900,7 @@ export function LandingPage({
                   fallbackLabel="Rintik Lab : Fondasi"
                   fallbackClassName="bg-sky-100 text-sky-700"
                   fallbackIcon="mascot"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain p-1"
                 />
               </div>
               <div>
@@ -966,7 +966,7 @@ export function LandingPage({
       <footer className="bg-white border-t border-slate-200">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-slate-500">
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-            <BrandLogo size="sm" label="Rintik Lab : Fondasi" />
+            <BrandLogo size="sm" label="RINTIK FONDASI" colorful showMascot />
             <span aria-hidden="true" className="text-slate-300">
               ·
             </span>
