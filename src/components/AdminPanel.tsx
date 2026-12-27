@@ -454,7 +454,7 @@ export function AdminPanel({ onLinksUpdated }: AdminPanelProps) {
       escapeCell(u.subscriptionStatus),
       escapeCell(u.subscriptionPlan),
       escapeCell(getMaxChildren(u, u.role === 'admin')),
-      escapeCell(u.maxDevices ?? 2),
+      escapeCell(u.maxDevices ?? DEFAULT_MAX_DEVICES),
       escapeCell(u.createdAt ? formatDeviceTimestamp(u.createdAt) : ''),
       escapeCell(u.updatedAt ? formatDeviceTimestamp(u.updatedAt) : ''),
       escapeCell(u.adminNote ?? ''),
@@ -844,7 +844,7 @@ export function AdminPanel({ onLinksUpdated }: AdminPanelProps) {
                       {target.updatedAt && (
                         <span>Aktif: {formatDeviceTimestamp(target.updatedAt)}</span>
                       )}
-                      <span>Maks perangkat: {target.maxDevices ?? 2}</span>
+                      <span>Maks perangkat: {target.maxDevices ?? DEFAULT_MAX_DEVICES}</span>
                       <span>
                         Slot anak: {getMaxChildren(target, target.role === 'admin')}
                       </span>
@@ -1048,7 +1048,7 @@ export function AdminPanel({ onLinksUpdated }: AdminPanelProps) {
                   <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-slate-700">
-                        Perangkat Aktif ({targetDevices.length}/{target.maxDevices ?? 2})
+                        Perangkat Aktif ({targetDevices.length}/{target.maxDevices ?? DEFAULT_MAX_DEVICES})
                       </span>
                       {targetDevices.length > 0 && (
                         <button

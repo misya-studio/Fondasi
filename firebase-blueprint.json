@@ -83,7 +83,7 @@
         },
         "maxDevices": {
           "type": "integer",
-          "description": "Maximum concurrent active devices allowed per account (default 2)."
+          "description": "Maximum concurrent active devices allowed per account (default 4)."
         },
         "maxChildren": {
           "type": "integer",
@@ -119,7 +119,7 @@
     },
     "DeviceSlot": {
       "title": "DeviceSlot",
-      "description": "Self-managed active browser/device slot under a user account (max 2 active slots).",
+      "description": "Self-managed active browser/device slot under a user account (max 4 active slots).",
       "type": "object",
       "properties": {
         "deviceId": {

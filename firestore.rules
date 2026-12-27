@@ -52,7 +52,7 @@ service cloud.firestore {
     function defaultMaxDevicesFromSettings() {
       return exists(/databases/$(database)/documents/settings/app)
         ? get(/databases/$(database)/documents/settings/app).data.defaultMaxDevices
-        : 2;
+        : 4;
     }
 
     function isValidAppSettings(data) {

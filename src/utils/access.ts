@@ -1,7 +1,7 @@
 import { UserProfile } from '../types/math';
 
 export const ADMIN_EMAIL = 'miqbalsyachjaya@gmail.com';
-export const DEFAULT_MAX_DEVICES = 2;
+export const DEFAULT_MAX_DEVICES = 4;
 export const DEFAULT_MAX_CHILDREN = 1;
 export const ADMIN_DEFAULT_MAX_CHILDREN = 5;
 

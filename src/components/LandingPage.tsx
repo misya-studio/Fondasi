@@ -100,7 +100,7 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Apakah satu akun bisa dipakai di HP dan tablet?',
-    a: 'Bisa, satu akun aktif hingga 2 perangkat secara bersamaan. Jika ingin berpindah ke perangkat ke-3, orang tua dapat mengeluarkan salah satu perangkat lama langsung dari menu akun tanpa perlu menghubungi admin.',
+    a: 'Bisa, satu akun aktif hingga 4 perangkat secara bersamaan. Jika ingin berpindah ke perangkat ke-5, orang tua dapat mengeluarkan salah satu perangkat lama langsung dari menu akun tanpa perlu menghubungi admin.',
   },
   {
     q: 'Bagaimana cara membeli Paket All-in-One atau paket satuan?',
@@ -528,7 +528,7 @@ export function LandingPage({
                   </dt>
                   <dd>
                     <div className="font-display font-bold text-base text-slate-900">
-                      Batas 2 perangkat yang bisa diatur sendiri
+                      Batas 4 perangkat yang bisa diatur sendiri
                     </div>
                     <p className="mt-1 text-sm text-slate-600">
                       Akun keluarga tetap aman. Saat ganti HP atau tablet, perangkat lama bisa

@@ -39,7 +39,7 @@ export function LegalModal({ mode, onClose }: LegalModalProps) {
                 <ul className="list-disc pl-5 space-y-1">
                   <li>Nama tampilan dan alamat email akun orang tua (melalui Google Sign-In atau pendaftaran email).</li>
                   <li>Progres belajar anak (XP, bintang, pelajaran selesai, huruf dikuasai) agar dapat dilanjutkan di perangkat lain.</li>
-                  <li>Penanda perangkat aktif (nama browser/OS singkat, maksimal 2 perangkat per akun) untuk mencegah penyalahgunaan akun.</li>
+                  <li>Penanda perangkat aktif (nama browser/OS singkat, maksimal 4 perangkat per akun) untuk mencegah penyalahgunaan akun.</li>
                 </ul>
               </div>
               <div className="space-y-1.5">
@@ -67,9 +67,9 @@ export function LegalModal({ mode, onClose }: LegalModalProps) {
                 </p>
               </div>
               <div className="space-y-1.5">
-                <h3 className="font-display font-bold text-slate-900">2. Batas Maksimal 2 Perangkat</h3>
+                <h3 className="font-display font-bold text-slate-900">2. Batas Maksimal 4 Perangkat</h3>
                 <p>
-                  Satu akun diperuntukkan bagi pemakaian pribadi/keluarga pada maksimal 2 perangkat aktif sekaligus. Dilarang memperjualbelikan atau membagikan email langganan secara massal. Jika ingin berpindah ke perangkat ke-3, cukup keluarkan salah satu perangkat lama melalui menu akun.
+                  Satu akun diperuntukkan bagi pemakaian pribadi/keluarga pada maksimal 4 perangkat aktif sekaligus. Dilarang memperjualbelikan atau membagikan email langganan secara massal. Jika ingin berpindah ke perangkat ke-5, cukup keluarkan salah satu perangkat lama melalui menu akun.
                 </p>
               </div>
               <div className="space-y-1.5">

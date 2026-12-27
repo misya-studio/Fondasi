@@ -94,7 +94,7 @@ export function MobileAccountSheet({
   }, []);
 
   const badge = getSubscriptionBadge(profile, isAdmin);
-  const maxDevices = profile?.maxDevices ?? 2;
+  const maxDevices = profile?.maxDevices ?? 4;
   const dailyPct = Math.min(100, Math.round((progress.dailyXp / progress.dailyGoal) * 100));
 
   const badgeToneClass =
@@ -244,7 +244,7 @@ export function MobileAccountSheet({
                 <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-[11px] text-amber-900">
                   <div className="flex items-start gap-1.5 font-semibold">
                     <MailWarning className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
-                    <span>Verifikasi email untuk sinkronisasi cloud &amp; 2 perangkat.</span>
+                    <span>Verifikasi email untuk sinkronisasi cloud &amp; 4 perangkat.</span>
                   </div>
                   <div className="flex gap-1.5">
                     <button

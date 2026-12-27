@@ -69,7 +69,7 @@ export function RightPanel({
   const isReading = activeTab === 'reading';
   const isIqro = activeTab === 'iqro';
   const badge = getSubscriptionBadge(profile, isAdmin);
-  const maxDevices = profile?.maxDevices ?? 2;
+  const maxDevices = profile?.maxDevices ?? 4;
 
   const badgeToneClass =
     badge.tone === 'admin'
@@ -181,7 +181,7 @@ export function RightPanel({
               <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-[11px] text-amber-900">
                 <div className="flex items-start gap-1.5 font-semibold">
                   <MailWarning className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
-                  <span>Verifikasi email untuk mengaktifkan sinkronisasi cloud &amp; 2 perangkat.</span>
+                  <span>Verifikasi email untuk mengaktifkan sinkronisasi cloud &amp; 4 perangkat.</span>
                 </div>
                 <div className="flex gap-1.5">
                   <button
@@ -223,7 +223,7 @@ export function RightPanel({
               </span>
             </div>
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Masuk untuk menyimpan progres ke cloud dan membuka akses penuh hingga 2 perangkat.
+              Masuk untuk menyimpan progres ke cloud dan membuka akses penuh hingga 4 perangkat.
             </p>
             <button
               type="button"

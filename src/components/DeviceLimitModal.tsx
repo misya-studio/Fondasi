@@ -31,7 +31,7 @@ export function DeviceLimitModal({
   } = useAuth();
   const [verifyMsg, setVerifyMsg] = useState('');
 
-  const maxAllowed = profile?.maxDevices ?? 2;
+  const maxAllowed = profile?.maxDevices ?? 4;
   const badge = getSubscriptionBadge(profile, isAdmin);
 
   return (
@@ -78,7 +78,7 @@ export function DeviceLimitModal({
               <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-[11px] text-amber-900">
                 <div className="flex items-start gap-1.5 font-semibold">
                   <MailWarning className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
-                  <span>Verifikasi email untuk mengaktifkan sinkronisasi cloud &amp; 2 perangkat.</span>
+                  <span>Verifikasi email untuk mengaktifkan sinkronisasi cloud &amp; 4 perangkat.</span>
                 </div>
                 <div className="flex gap-1.5">
                   <button
