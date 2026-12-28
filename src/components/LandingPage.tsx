@@ -126,7 +126,7 @@ export function LandingPage({
   const allInOneSavingsPct = getAllInOneSavingsPercent(billingCycle);
 
   return (
-    <div className="min-h-screen bg-[#F6F9FC] text-slate-800 flex flex-col">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#F6F9FC] text-slate-800 flex flex-col">
       {/* Top Bar Contract: 3 clean zones separated by gap-8 */}
       <header className="sticky top-0 z-30 bg-gradient-to-r from-white/95 via-white/95 to-amber-50/70 backdrop-blur border-b border-slate-200">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3 sm:gap-6">

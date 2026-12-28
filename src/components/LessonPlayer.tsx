@@ -4,6 +4,7 @@ import {
   Check,
   Heart,
   Lightbulb,
+  Lock,
   Minus,
   Plus,
   RotateCcw,
@@ -51,6 +52,9 @@ interface LessonPlayerProps {
   isHeartRefill?: boolean;
   isUnitFinal?: boolean;
   isReviewExam?: boolean;
+  nextActionLabel?: string;
+  nextActionLocked?: boolean;
+  onNextAction?: () => void;
   onToggleSound: () => void;
   onLoseHeart: () => void;
   onComplete: (result: { xpEarned: number; accuracy: number; perfect: boolean; stars: 1 | 2 | 3 }) => void;
@@ -188,6 +192,9 @@ export function LessonPlayer({
   isHeartRefill = false,
   isUnitFinal = false,
   isReviewExam = false,
+  nextActionLabel,
+  nextActionLocked = false,
+  onNextAction,
   onToggleSound,
   onLoseHeart,
   onComplete,
@@ -479,16 +486,43 @@ export function LessonPlayer({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              playClickSound(soundEnabled);
-              onClose();
-            }}
-            className={`w-full py-3.5 px-6 rounded-2xl font-display font-bold text-lg btn-tactile cursor-pointer ${theme.buttonClass}`}
-          >
-            Kembali ke Jalur
-          </button>
+          <div className="space-y-2.5">
+            {onNextAction && nextActionLabel && (!isReviewExam || accuracy >= 70) && (
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound(soundEnabled);
+                  onNextAction();
+                }}
+                className={`w-full py-3.5 px-6 rounded-2xl font-display font-bold text-lg btn-tactile cursor-pointer inline-flex items-center justify-center gap-2 ${
+                  nextActionLocked
+                    ? 'bg-amber-400 hover:bg-amber-300 border-b-4 border-amber-600 text-amber-950'
+                    : theme.buttonClass
+                }`}
+              >
+                {nextActionLocked ? (
+                  <Lock className="w-5 h-5 shrink-0" />
+                ) : (
+                  <ArrowRight className="w-5 h-5 shrink-0" />
+                )}
+                <span>{nextActionLabel}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                playClickSound(soundEnabled);
+                onClose();
+              }}
+              className={`w-full py-3 px-6 rounded-2xl font-display font-bold cursor-pointer transition-colors ${
+                onNextAction && nextActionLabel && (!isReviewExam || accuracy >= 70)
+                  ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 text-base'
+                  : `text-lg btn-tactile ${theme.buttonClass}`
+              }`}
+            >
+              Kembali ke Jalur
+            </button>
+          </div>
         </div>
       </div>
     );

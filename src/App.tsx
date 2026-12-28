@@ -63,11 +63,15 @@ import {
 import { useEnglishShortcut } from './hooks/useEnglishShortcut';
 import { getAvatarColorMeta, getChildInitials, normalizeProgress } from './utils/children';
 import {
+  buildIqroUnitReviewLesson,
+  buildMathUnitReviewLesson,
+  buildPhonicsUnitReviewLesson,
   getIqroSequentialLockReason,
   getMathSequentialLockReason,
   getPhonicsSequentialLockReason,
   isLastRegularLessonInUnit,
   isReviewLessonId,
+  isReviewPassed,
 } from './utils/progression';
 import { isInstalledPWA } from './utils/lockInstalledZoom';
 import { triggerHaptic } from './utils/haptics';
@@ -149,6 +153,7 @@ function loadProgress(): UserProgress {
 
 interface ActiveSession {
   lessonId: string | null;
+  unitId?: string;
   title: string;
   trackId: TrackId;
   questions: MathQuestion[];
@@ -404,8 +409,12 @@ export default function App() {
     const unit = getUnitsByTrack(lessonTrack).find((u) => u.id === lesson.unitId);
     const isReview = isReviewLessonId(lesson.id);
     const isUnitFinal = Boolean(unit && isLastRegularLessonInUnit(unit, lesson.id));
+    setProgress((prev) =>
+      prev.activeTrack === lessonTrack ? prev : { ...prev, activeTrack: lessonTrack }
+    );
     setSession({
       lessonId: lesson.id,
+      unitId: lesson.unitId,
       title: lesson.title,
       trackId: lessonTrack,
       questions: lesson.questions,
@@ -799,16 +808,57 @@ export default function App() {
 
   // Full-focus Iqro Lesson View
   if (iqroSession) {
-    const iqroUnit = IQRO_UNITS.find((u) => u.id === iqroSession.unitId);
+    const iqroUnitIdx = IQRO_UNITS.findIndex((u) => u.id === iqroSession.unitId);
+    const iqroUnit = iqroUnitIdx >= 0 ? IQRO_UNITS[iqroUnitIdx] : undefined;
+    const nextIqroUnit = iqroUnitIdx >= 0 ? IQRO_UNITS[iqroUnitIdx + 1] : undefined;
     const isIqroReview = isReviewLessonId(iqroSession.id);
     const isIqroUnitFinal = Boolean(iqroUnit && isLastRegularLessonInUnit(iqroUnit, iqroSession.id));
+    const iqroCompleted = progress.iqroProgress?.completedLessons;
+
+    let iqroNextLabel: string | undefined;
+    let iqroNextLocked = false;
+    let iqroNextAction: (() => void) | undefined;
+
+    if (iqroUnit && isIqroUnitFinal && !isReviewPassed(iqroCompleted, iqroUnit.id)) {
+      const reviewLesson = buildIqroUnitReviewLesson(iqroUnit);
+      const localNum =
+        IQRO_UNITS.filter((u) => u.volume === iqroUnit.volume).findIndex((u) => u.id === iqroUnit.id) + 1;
+      iqroNextLabel = `Lanjut ke Ujian Unit ${localNum}`;
+      iqroNextAction = () => handleStartIqroLesson(reviewLesson);
+    } else if (iqroUnit && (isIqroReview || isIqroUnitFinal) && nextIqroUnit?.lessons[0]) {
+      const nextFirstLesson = nextIqroUnit.lessons[0];
+      const nextLocalNum =
+        IQRO_UNITS.filter((u) => u.volume === nextIqroUnit.volume).findIndex(
+          (u) => u.id === nextIqroUnit.id
+        ) + 1;
+      iqroNextLocked = !isIqroLessonUnlocked(nextFirstLesson.id, hasFull);
+      iqroNextLabel =
+        nextIqroUnit.volume !== iqroUnit.volume
+          ? iqroNextLocked
+            ? `Buka Iqro ${nextIqroUnit.volume}`
+            : `Lanjut ke Iqro ${nextIqroUnit.volume} · Unit ${nextLocalNum}`
+          : `Lanjut ke Unit ${nextLocalNum}`;
+      iqroNextAction = () => {
+        if (iqroNextLocked) {
+          setIqroSession(null);
+          setPaywallTarget(nextFirstLesson.title);
+          return;
+        }
+        handleStartIqroLesson(nextFirstLesson);
+      };
+    }
+
     return (
       <IqroLessonPlayer
+        key={iqroSession.id}
         lesson={iqroSession}
         soundEnabled={progress.soundEnabled}
         voiceEnabled={progress.voiceEnabled}
         isUnitFinal={isIqroUnitFinal}
         isReviewExam={isIqroReview}
+        nextActionLabel={iqroNextLabel}
+        nextActionLocked={iqroNextLocked}
+        onNextAction={iqroNextAction}
         onToggleSound={handleToggleSound}
         onComplete={handleIqroLessonComplete}
         onClose={() => setIqroSession(null)}
@@ -818,16 +868,57 @@ export default function App() {
 
   // Full-focus Phonics Lesson View
   if (phonicsSession) {
-    const phUnit = PHONICS_UNITS.find((u) => u.id === phonicsSession.unitId);
+    const phUnitIdx = PHONICS_UNITS.findIndex((u) => u.id === phonicsSession.unitId);
+    const phUnit = phUnitIdx >= 0 ? PHONICS_UNITS[phUnitIdx] : undefined;
+    const nextPhUnit = phUnitIdx >= 0 ? PHONICS_UNITS[phUnitIdx + 1] : undefined;
     const isPhReview = isReviewLessonId(phonicsSession.id);
     const isPhUnitFinal = Boolean(phUnit && isLastRegularLessonInUnit(phUnit, phonicsSession.id));
+    const phCompleted = progress.readingProgress?.completedLessons;
+
+    let phNextLabel: string | undefined;
+    let phNextLocked = false;
+    let phNextAction: (() => void) | undefined;
+
+    if (phUnit && isPhUnitFinal && !isReviewPassed(phCompleted, phUnit.id)) {
+      const reviewLesson = buildPhonicsUnitReviewLesson(phUnit, phUnitIdx + 1);
+      const localNum =
+        PHONICS_UNITS.filter((u) => u.stage === phUnit.stage).findIndex((u) => u.id === phUnit.id) + 1;
+      phNextLabel = `Lanjut ke Ujian Unit ${localNum}`;
+      phNextAction = () => handleStartPhonicsLesson(reviewLesson);
+    } else if (phUnit && (isPhReview || isPhUnitFinal) && nextPhUnit?.lessons[0]) {
+      const nextFirstLesson = nextPhUnit.lessons[0];
+      const nextLocalNum =
+        PHONICS_UNITS.filter((u) => u.stage === nextPhUnit.stage).findIndex(
+          (u) => u.id === nextPhUnit.id
+        ) + 1;
+      phNextLocked = !isPhonicsLessonUnlocked(nextFirstLesson.id, hasFull);
+      phNextLabel =
+        nextPhUnit.stage !== phUnit.stage
+          ? phNextLocked
+            ? `Buka Jilid ${nextPhUnit.stage}`
+            : `Lanjut ke Jilid ${nextPhUnit.stage} · Unit ${nextLocalNum}`
+          : `Lanjut ke Unit ${nextLocalNum}`;
+      phNextAction = () => {
+        if (phNextLocked) {
+          setPhonicsSession(null);
+          setPaywallTarget(nextFirstLesson.title);
+          return;
+        }
+        handleStartPhonicsLesson(nextFirstLesson);
+      };
+    }
+
     return (
       <PhonicsLessonPlayer
+        key={phonicsSession.id}
         lesson={phonicsSession}
         soundEnabled={progress.soundEnabled}
         voiceEnabled={progress.voiceEnabled}
         isUnitFinal={isPhUnitFinal}
         isReviewExam={isPhReview}
+        nextActionLabel={phNextLabel}
+        nextActionLocked={phNextLocked}
+        onNextAction={phNextAction}
         onToggleSound={handleToggleSound}
         onComplete={handlePhonicsLessonComplete}
         onClose={() => setPhonicsSession(null)}
@@ -837,8 +928,52 @@ export default function App() {
 
   // Full-focus Duolingo / LingoDeer Lesson View
   if (session) {
+    const allMathUnits = [
+      ...getUnitsByTrack('tka'),
+      ...getUnitsByTrack('tkb'),
+      ...getUnitsByTrack('sd1'),
+    ];
+    const mathUnitIdx = session.unitId
+      ? allMathUnits.findIndex((u) => u.id === session.unitId)
+      : -1;
+    const mathUnit = mathUnitIdx >= 0 ? allMathUnits[mathUnitIdx] : undefined;
+    const nextMathUnit = mathUnitIdx >= 0 ? allMathUnits[mathUnitIdx + 1] : undefined;
+
+    let mathNextLabel: string | undefined;
+    let mathNextLocked = false;
+    let mathNextAction: (() => void) | undefined;
+
+    if (mathUnit && session.isUnitFinal && !isReviewPassed(progress.completedLessons, mathUnit.id)) {
+      const reviewLesson = buildMathUnitReviewLesson(mathUnit);
+      mathNextLabel = `Lanjut ke Ujian Unit ${mathUnit.order}`;
+      mathNextAction = () => handleStartLesson(reviewLesson);
+    } else if (mathUnit && (session.isReviewExam || session.isUnitFinal) && nextMathUnit?.lessons[0]) {
+      const nextFirstLesson = nextMathUnit.lessons[0];
+      mathNextLocked = !isMathUnitUnlocked(nextMathUnit.id, hasFull);
+      const nextTrackLabel = nextMathUnit.id.startsWith('tkb-')
+        ? 'TK B'
+        : nextMathUnit.id.startsWith('sd1-')
+        ? 'SD 1'
+        : 'TK A';
+      mathNextLabel =
+        nextMathUnit.trackId !== mathUnit.trackId
+          ? mathNextLocked
+            ? `Buka ${nextTrackLabel} · Unit ${nextMathUnit.order}`
+            : `Lanjut ke ${nextTrackLabel} · Unit ${nextMathUnit.order}`
+          : `Lanjut ke Unit ${nextMathUnit.order}`;
+      mathNextAction = () => {
+        if (mathNextLocked) {
+          setSession(null);
+          setPaywallTarget(nextFirstLesson.title);
+          return;
+        }
+        handleStartLesson(nextFirstLesson);
+      };
+    }
+
     return (
       <LessonPlayer
+        key={session.lessonId ?? session.title}
         title={session.title}
         trackId={session.trackId}
         questions={session.questions}
@@ -850,6 +985,9 @@ export default function App() {
         isHeartRefill={session.isHeartRefill}
         isUnitFinal={session.isUnitFinal}
         isReviewExam={session.isReviewExam}
+        nextActionLabel={mathNextLabel}
+        nextActionLocked={mathNextLocked}
+        onNextAction={mathNextAction}
         onToggleSound={handleToggleSound}
         onLoseHeart={handleLoseHeart}
         onComplete={handleSessionComplete}
@@ -878,7 +1016,7 @@ export default function App() {
   const currentIqroProgress = progress.iqroProgress ?? DEFAULT_IQRO_PROGRESS;
 
   return (
-    <div className="min-h-screen bg-[#F6F9FC] text-slate-800 flex flex-col lg:flex-row">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#F6F9FC] text-slate-800 flex flex-col lg:flex-row">
       {/* Desktop Left Rail (Duolingo / LingoDeer style) */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-slate-200 px-4 py-6 z-20">
         <button
@@ -962,7 +1100,7 @@ export default function App() {
       </aside>
 
       {/* Mobile Compact Header (frosted app bar <= 56px) */}
-      <header className="lg:hidden sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-3 sm:px-4 h-14 flex items-center justify-between gap-2 shadow-[0_1px_12px_rgba(15,23,42,0.04)]">
+      <header className="lg:hidden sticky top-0 z-20 w-full max-w-full bg-white/95 backdrop-blur-md border-b border-slate-200/90 px-2.5 sm:px-4 h-14 flex items-center justify-between gap-2 overflow-x-clip shadow-[0_1px_12px_rgba(15,23,42,0.04)]">
         <button
           type="button"
           onClick={() => {
@@ -971,7 +1109,7 @@ export default function App() {
             setShowLanding(true);
             window.scrollTo({ top: 0 });
           }}
-          className="whitespace-nowrap shrink-0 cursor-pointer active:scale-95 transition-transform"
+          className="min-w-0 shrink whitespace-nowrap cursor-pointer active:scale-95 transition-transform"
           aria-label="Rintik Fondasi"
         >
           <BrandLogo size="sm" label="RINTIK FONDASI" colorful showMascot />
@@ -981,25 +1119,28 @@ export default function App() {
             <Flame className="w-4 h-4 fill-orange-500" />
             {progress.streak}
           </span>
-          <span className="flex items-center gap-1 text-amber-500">
-            <Star className="w-4 h-4 fill-amber-400" />
+          <span className="flex items-center gap-0.5 sm:gap-1 text-amber-500">
+            <Star className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-amber-400" />
             {progress.xp}
           </span>
           <button
             type="button"
             onClick={handleStartHeartRefill}
-            className="flex items-center gap-1 text-rose-500 cursor-pointer"
+            className="flex items-center gap-0.5 sm:gap-1 text-rose-500 cursor-pointer"
             aria-label="Nyawa"
+            title="Nyawa untuk latihan Matematika — ketuk untuk isi ulang"
           >
-            <Heart className="w-4 h-4 fill-rose-500" />
+            <Heart className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-rose-500" />
             {progress.hearts}
           </button>
-          <ConnectionRefreshButton variant="icon" />
+          <div className="hidden sm:flex">
+            <ConnectionRefreshButton variant="icon" />
+          </div>
           <button
             type="button"
             onClick={handleToggleSound}
             aria-label={progress.soundEnabled ? 'Matikan suara' : 'Aktifkan suara'}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer shrink-0"
+            className="hidden sm:flex w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 items-center justify-center text-slate-600 cursor-pointer shrink-0"
           >
             {progress.soundEnabled ? (
               <Volume2 className="w-4 h-4 text-emerald-600" />

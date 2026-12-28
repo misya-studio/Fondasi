@@ -31,7 +31,7 @@ export function PathConnector({
 
   return (
     <div
-      className="relative w-full flex justify-center pointer-events-none select-none overflow-visible"
+      className="relative w-full max-w-full flex justify-center pointer-events-none select-none overflow-hidden"
       style={{ height }}
       aria-hidden="true"
     >
@@ -39,7 +39,7 @@ export function PathConnector({
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className="overflow-visible shrink-0"
+        className="shrink-0 overflow-visible"
         fill="none"
       >
         <path

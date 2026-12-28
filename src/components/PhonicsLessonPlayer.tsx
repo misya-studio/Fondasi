@@ -3,6 +3,7 @@ import {
   ArrowRight,
   Check,
   Lightbulb,
+  Lock,
   Play,
   Star,
   Volume2,
@@ -31,6 +32,9 @@ interface PhonicsLessonPlayerProps {
   voiceEnabled: boolean;
   isUnitFinal?: boolean;
   isReviewExam?: boolean;
+  nextActionLabel?: string;
+  nextActionLocked?: boolean;
+  onNextAction?: () => void;
   onToggleSound: () => void;
   onComplete: (result: {
     xpEarned: number;
@@ -79,6 +83,9 @@ export function PhonicsLessonPlayer({
   voiceEnabled,
   isUnitFinal = false,
   isReviewExam = false,
+  nextActionLabel,
+  nextActionLocked = false,
+  onNextAction,
   onToggleSound,
   onComplete,
   onClose,
@@ -330,16 +337,43 @@ export function PhonicsLessonPlayer({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              playClickSound(soundEnabled);
-              onClose();
-            }}
-            className="w-full py-3.5 px-6 rounded-2xl bg-teal-600 hover:bg-teal-500 border-b-4 border-teal-800 text-white font-display font-bold text-lg btn-tactile cursor-pointer"
-          >
-            Kembali ke Jalur Phonics
-          </button>
+          <div className="space-y-2.5">
+            {onNextAction && nextActionLabel && (!isReviewExam || accuracy >= 70) && (
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound(soundEnabled);
+                  onNextAction();
+                }}
+                className={`w-full py-3.5 px-6 rounded-2xl font-display font-bold text-lg btn-tactile cursor-pointer inline-flex items-center justify-center gap-2 ${
+                  nextActionLocked
+                    ? 'bg-amber-400 hover:bg-amber-300 border-b-4 border-amber-600 text-amber-950'
+                    : 'bg-teal-600 hover:bg-teal-500 border-b-4 border-teal-800 text-white'
+                }`}
+              >
+                {nextActionLocked ? (
+                  <Lock className="w-5 h-5 shrink-0" />
+                ) : (
+                  <ArrowRight className="w-5 h-5 shrink-0" />
+                )}
+                <span>{nextActionLabel}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                playClickSound(soundEnabled);
+                onClose();
+              }}
+              className={`w-full py-3 px-6 rounded-2xl font-display font-bold cursor-pointer transition-colors ${
+                onNextAction && nextActionLabel && (!isReviewExam || accuracy >= 70)
+                  ? 'bg-slate-100 hover:bg-slate-200 text-slate-700 text-base'
+                  : 'py-3.5 bg-teal-600 hover:bg-teal-500 border-b-4 border-teal-800 text-white text-lg btn-tactile'
+              }`}
+            >
+              Kembali ke Jalur Phonics
+            </button>
+          </div>
         </div>
       </div>
     );

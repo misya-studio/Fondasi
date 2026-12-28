@@ -31,6 +31,7 @@ import {
   speakIndonesian,
   VoiceStyle,
 } from '../utils/sound';
+import { ConnectionRefreshButton } from './ConnectionRefreshButton';
 import { PWAInstallButton } from './PWAInstallButton';
 
 interface MobileAccountSheetProps {
@@ -449,6 +450,7 @@ export function MobileAccountSheet({
             </div>
           )}
 
+          <ConnectionRefreshButton variant="sidebar" />
           <PWAInstallButton variant="row" />
 
           {englishUrl && (

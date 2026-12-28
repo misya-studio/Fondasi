@@ -125,22 +125,22 @@ export function BrandLogo({
   }
 
   const imgSize =
-    size === 'lg' ? 'w-10 h-10' : size === 'sm' ? 'w-7 h-7' : 'w-9 h-9';
+    size === 'lg' ? 'w-10 h-10' : size === 'sm' ? 'w-6 h-6 sm:w-7 sm:h-7' : 'w-9 h-9';
   const mascotSize =
     size === 'lg'
       ? 'w-10 h-10'
       : size === 'sm'
-      ? 'w-7 h-7'
+      ? 'w-6 h-6 sm:w-7 sm:h-7'
       : 'w-8 h-8 sm:w-10 sm:h-10';
   const textSize =
     size === 'lg'
       ? 'text-xl sm:text-2xl'
       : size === 'sm'
-      ? 'text-[13px] sm:text-base'
+      ? 'text-[11px] sm:text-base tracking-[0.02em] sm:tracking-[0.04em]'
       : 'text-[15px] sm:text-xl';
 
   return (
-    <span className={`inline-flex items-center gap-1.5 sm:gap-2.5 whitespace-nowrap shrink-0 ${className}`}>
+    <span className={`inline-flex items-center gap-1 sm:gap-2 whitespace-nowrap shrink-0 ${className}`}>
       <img
         src={withBase('rintik-logo-mark.png')}
         alt=""

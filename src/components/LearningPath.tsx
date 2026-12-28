@@ -490,7 +490,7 @@ export function LearningPath({
               </div>
 
               {/* S-Curve Nodes with dashed connectors */}
-              <div className="relative py-4 flex flex-col items-center">
+              <div className="relative py-4 flex flex-col items-center overflow-x-clip">
                 {unitNodes.map((lesson, lIdx) => {
                   const isReview = isReviewLessonId(lesson.id);
                   const globalIdx = isReview

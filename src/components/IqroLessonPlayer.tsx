@@ -5,6 +5,7 @@ import {
   Eye,
   EyeOff,
   Lightbulb,
+  Lock,
   RotateCcw,
   Star,
   Volume2,
@@ -31,6 +32,9 @@ interface IqroLessonPlayerProps {
   voiceEnabled: boolean;
   isUnitFinal?: boolean;
   isReviewExam?: boolean;
+  nextActionLabel?: string;
+  nextActionLocked?: boolean;
+  onNextAction?: () => void;
   onToggleSound: () => void;
   onComplete: (result: { xpEarned: number; accuracy: number; perfect: boolean; stars: 1 | 2 | 3 }) => void;
   onClose: () => void;
@@ -55,6 +59,9 @@ export function IqroLessonPlayer({
   voiceEnabled,
   isUnitFinal = false,
   isReviewExam = false,
+  nextActionLabel,
+  nextActionLocked = false,
+  onNextAction,
   onToggleSound,
   onComplete,
   onClose,
@@ -240,31 +247,58 @@ export function IqroLessonPlayer({
             </div>
           </div>
 
-          <div className="flex gap-3 pt-2">
-            <button
-              type="button"
-              onClick={() => {
-                playClickSound(soundEnabled);
-                setIndex(0);
-                setCorrectCount(0);
-                setWrongCount(0);
-                setFinished(false);
-              }}
-              className="py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Ulangi
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                playClickSound(soundEnabled);
-                onClose();
-              }}
-              className="flex-1 py-3 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-500 border-b-4 border-emerald-800 text-white font-display font-bold text-base btn-tactile cursor-pointer"
-            >
-              Kembali ke Iqro
-            </button>
+          <div className="space-y-2.5 pt-2">
+            {onNextAction && nextActionLabel && (!isReviewExam || accuracy >= 70) && (
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound(soundEnabled);
+                  onNextAction();
+                }}
+                className={`w-full py-3.5 px-6 rounded-2xl font-display font-bold text-base btn-tactile cursor-pointer inline-flex items-center justify-center gap-2 ${
+                  nextActionLocked
+                    ? 'bg-amber-400 hover:bg-amber-300 border-b-4 border-amber-600 text-amber-950'
+                    : 'bg-emerald-600 hover:bg-emerald-500 border-b-4 border-emerald-800 text-white'
+                }`}
+              >
+                {nextActionLocked ? (
+                  <Lock className="w-4.5 h-4.5 shrink-0" />
+                ) : (
+                  <ArrowRight className="w-4.5 h-4.5 shrink-0" />
+                )}
+                <span>{nextActionLabel}</span>
+              </button>
+            )}
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound(soundEnabled);
+                  setIndex(0);
+                  setCorrectCount(0);
+                  setWrongCount(0);
+                  setFinished(false);
+                }}
+                className="py-3 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-display font-bold text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                Ulangi
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  playClickSound(soundEnabled);
+                  onClose();
+                }}
+                className={`flex-1 py-3 px-6 rounded-2xl font-display font-bold text-base cursor-pointer transition-colors ${
+                  onNextAction && nextActionLabel && (!isReviewExam || accuracy >= 70)
+                    ? 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                    : 'bg-emerald-600 hover:bg-emerald-500 border-b-4 border-emerald-800 text-white btn-tactile'
+                }`}
+              >
+                Kembali ke Iqro
+              </button>
+            </div>
           </div>
         </div>
       </div>
