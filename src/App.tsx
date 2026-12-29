@@ -819,7 +819,22 @@ export default function App() {
     let iqroNextLocked = false;
     let iqroNextAction: (() => void) | undefined;
 
-    if (iqroUnit && isIqroUnitFinal && !isReviewPassed(iqroCompleted, iqroUnit.id)) {
+    if (iqroUnit && !isIqroReview && !isIqroUnitFinal) {
+      const lessonIdx = iqroUnit.lessons.findIndex((l) => l.id === iqroSession.id);
+      const nextLesson = lessonIdx >= 0 ? iqroUnit.lessons[lessonIdx + 1] : undefined;
+      if (nextLesson) {
+        iqroNextLocked = !isIqroLessonUnlocked(nextLesson.id, hasFull);
+        iqroNextLabel = iqroNextLocked ? 'Buka Kartu Berikutnya' : 'Lanjut ke Kartu Berikutnya';
+        iqroNextAction = () => {
+          if (iqroNextLocked) {
+            setIqroSession(null);
+            setPaywallTarget(nextLesson.title);
+            return;
+          }
+          handleStartIqroLesson(nextLesson);
+        };
+      }
+    } else if (iqroUnit && isIqroUnitFinal && !isReviewPassed(iqroCompleted, iqroUnit.id)) {
       const reviewLesson = buildIqroUnitReviewLesson(iqroUnit);
       const localNum =
         IQRO_UNITS.filter((u) => u.volume === iqroUnit.volume).findIndex((u) => u.id === iqroUnit.id) + 1;
@@ -879,7 +894,22 @@ export default function App() {
     let phNextLocked = false;
     let phNextAction: (() => void) | undefined;
 
-    if (phUnit && isPhUnitFinal && !isReviewPassed(phCompleted, phUnit.id)) {
+    if (phUnit && !isPhReview && !isPhUnitFinal) {
+      const lessonIdx = phUnit.lessons.findIndex((l) => l.id === phonicsSession.id);
+      const nextLesson = lessonIdx >= 0 ? phUnit.lessons[lessonIdx + 1] : undefined;
+      if (nextLesson) {
+        phNextLocked = !isPhonicsLessonUnlocked(nextLesson.id, hasFull);
+        phNextLabel = phNextLocked ? 'Buka Kartu Berikutnya' : 'Lanjut ke Kartu Berikutnya';
+        phNextAction = () => {
+          if (phNextLocked) {
+            setPhonicsSession(null);
+            setPaywallTarget(nextLesson.title);
+            return;
+          }
+          handleStartPhonicsLesson(nextLesson);
+        };
+      }
+    } else if (phUnit && isPhUnitFinal && !isReviewPassed(phCompleted, phUnit.id)) {
       const reviewLesson = buildPhonicsUnitReviewLesson(phUnit, phUnitIdx + 1);
       const localNum =
         PHONICS_UNITS.filter((u) => u.stage === phUnit.stage).findIndex((u) => u.id === phUnit.id) + 1;
@@ -943,7 +973,22 @@ export default function App() {
     let mathNextLocked = false;
     let mathNextAction: (() => void) | undefined;
 
-    if (mathUnit && session.isUnitFinal && !isReviewPassed(progress.completedLessons, mathUnit.id)) {
+    if (mathUnit && !session.isHeartRefill && session.lessonId && !session.isReviewExam && !session.isUnitFinal) {
+      const lessonIdx = mathUnit.lessons.findIndex((l) => l.id === session.lessonId);
+      const nextLesson = lessonIdx >= 0 ? mathUnit.lessons[lessonIdx + 1] : undefined;
+      if (nextLesson) {
+        mathNextLocked = !isMathUnitUnlocked(mathUnit.id, hasFull);
+        mathNextLabel = mathNextLocked ? 'Buka Kartu Berikutnya' : 'Lanjut ke Kartu Berikutnya';
+        mathNextAction = () => {
+          if (mathNextLocked) {
+            setSession(null);
+            setPaywallTarget(nextLesson.title);
+            return;
+          }
+          handleStartLesson(nextLesson);
+        };
+      }
+    } else if (mathUnit && session.isUnitFinal && !isReviewPassed(progress.completedLessons, mathUnit.id)) {
       const reviewLesson = buildMathUnitReviewLesson(mathUnit);
       mathNextLabel = `Lanjut ke Ujian Unit ${mathUnit.order}`;
       mathNextAction = () => handleStartLesson(reviewLesson);

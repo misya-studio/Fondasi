@@ -71,6 +71,24 @@ export function playFanfare(enabled = true): void {
 
 let speechRequestId = 0;
 let voicesListenerAttached = false;
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+let pendingSpeakTimer: number | null = null;
+let lastSpokenLang: 'id' | 'ar' | null = null;
+
+function clearPendingSpeakTimer(): void {
+  if (pendingSpeakTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(pendingSpeakTimer);
+    pendingSpeakTimer = null;
+  }
+}
+
+function hasArabicScript(text: string): boolean {
+  return /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/.test(text);
+}
+
+function normalizeLangTag(lang: string | undefined): string {
+  return (lang ?? '').toLowerCase().replace(/_/g, '-').trim();
+}
 
 const ARABIC_LETTER_NAMES: Record<string, string> = {
   ا: 'أَلِف',
@@ -291,14 +309,27 @@ function withLoadedVoices(reqId: number, run: (voices: SpeechSynthesisVoice[]) =
 }
 
 function isIndonesianVoice(v: SpeechSynthesisVoice): boolean {
-  const lang = v.lang.toLowerCase().replace('_', '-');
+  const lang = normalizeLangTag(v.lang);
   const name = v.name.toLowerCase();
+  // Strictly exclude English, Arabic, Malay, and other non-Indonesian locales
+  if (
+    lang.startsWith('en') ||
+    lang.startsWith('ar') ||
+    lang.startsWith('ms') ||
+    lang.startsWith('hi') ||
+    lang.startsWith('zh') ||
+    lang.startsWith('ja') ||
+    lang.startsWith('ko')
+  ) {
+    return false;
+  }
   return (
-    lang.startsWith('id') ||
-    lang.startsWith('in') ||
-    name.includes('indonesia') ||
-    name.includes('gadis') ||
-    name.includes('damayanti')
+    lang === 'id' ||
+    lang === 'in' ||
+    lang.startsWith('id-') ||
+    lang === 'in-id' ||
+    lang.startsWith('in-id-') ||
+    (!lang && (name.includes('indonesia') || name.includes('gadis') || name.includes('damayanti')))
   );
 }
 
@@ -312,22 +343,34 @@ export function hasIndonesianVoice(): boolean {
 }
 
 function isArabicVoice(v: SpeechSynthesisVoice): boolean {
-  const lang = v.lang.toLowerCase().replace('_', '-');
+  const lang = normalizeLangTag(v.lang);
   const name = v.name.toLowerCase();
+  // Strictly exclude Indonesian, English, Malay, and other non-Arabic locales
+  if (
+    lang.startsWith('id') ||
+    lang.startsWith('in') ||
+    lang.startsWith('en') ||
+    lang.startsWith('ms') ||
+    lang.startsWith('zh') ||
+    lang.startsWith('ja') ||
+    lang.startsWith('ko')
+  ) {
+    return false;
+  }
   return (
-    lang.startsWith('ar') ||
-    name.includes('arabic') ||
-    name.includes('عربي') ||
-    name.includes('majed') ||
-    name.includes('maged') ||
-    name.includes('tarik') ||
-    name.includes('tariq') ||
-    name.includes('laila') ||
-    name.includes('layla') ||
-    name.includes('hoda') ||
-    name.includes('naayf') ||
-    name.includes('shakir')
+    lang === 'ar' ||
+    lang.startsWith('ar-') ||
+    (!lang && (name.includes('arabic') || name.includes('عربي')))
   );
+}
+
+export function hasArabicVoice(): boolean {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return false;
+  try {
+    return window.speechSynthesis.getVoices().some(isArabicVoice);
+  } catch {
+    return false;
+  }
 }
 
 export function getAvailableIndonesianVoices(): SpeechSynthesisVoice[] {
@@ -747,7 +790,19 @@ function resolveIndonesianProsody(
 
 export function speakIndonesian(text: string, enabled = true, rate = 0.96): void {
   if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  const cleaned = normalizeIndonesianForSpeech(text);
+  const raw = text.trim();
+  if (!raw) return;
+
+  // Hard lock: if the text is purely Arabic script (no Latin letters), route it to Arabic TTS
+  if (hasArabicScript(raw) && !/[a-zA-Z0-9]/.test(raw)) {
+    speakArabic(raw, enabled, undefined, rate, false);
+    return;
+  }
+
+  // Hard lock: strip any stray Arabic glyphs from Indonesian prompts so id-ID never mixes scripts
+  const cleaned = normalizeIndonesianForSpeech(
+    raw.replace(/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\u0640]+/g, ' ')
+  );
   if (!cleaned) return;
 
   const reqId = ++speechRequestId;
@@ -755,20 +810,56 @@ export function speakIndonesian(text: string, enabled = true, rate = 0.96): void
   withLoadedVoices(reqId, (voices) => {
     if (reqId !== speechRequestId) return;
     try {
-      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      clearPendingSpeakTimer();
+      const wasActive = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+      const switchedLang = lastSpokenLang !== null && lastSpokenLang !== 'id';
+      if (wasActive || switchedLang) {
         window.speechSynthesis.cancel();
       }
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+
       const idVoice = pickBestIndonesianVoice(voices);
+      // Hard lock: never fall back to an English or Arabic voice when voices are loaded
+      if (voices.length > 0 && !idVoice) {
+        return;
+      }
+
       const prosody = resolveIndonesianProsody(idVoice, rate);
       const utterance = new SpeechSynthesisUtterance(cleaned);
-      // Force Indonesian locale so English voices aren't chosen accidentally
-      utterance.lang = idVoice?.lang ?? 'id-ID';
+      // Strictly bind both voice object and Indonesian locale
+      utterance.lang = idVoice ? normalizeLangTag(idVoice.lang) || 'id-ID' : 'id-ID';
       utterance.rate = prosody.rate;
       utterance.pitch = prosody.pitch;
       if (idVoice) {
         utterance.voice = idVoice;
       }
-      window.speechSynthesis.speak(utterance);
+      lastSpokenLang = 'id';
+      activeUtterance = utterance;
+      utterance.onend = () => {
+        if (activeUtterance === utterance) activeUtterance = null;
+      };
+      utterance.onerror = () => {
+        if (activeUtterance === utterance) activeUtterance = null;
+      };
+      const launch = () => {
+        if (reqId !== speechRequestId) return;
+        try {
+          if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+          window.speechSynthesis.speak(utterance);
+        } catch {
+          // ignore
+        }
+      };
+      if (wasActive || switchedLang) {
+        pendingSpeakTimer = window.setTimeout(() => {
+          pendingSpeakTimer = null;
+          launch();
+        }, switchedLang ? 90 : 50);
+      } else {
+        launch();
+      }
     } catch {
       // Gracefully skip speech when unavailable
     }
@@ -819,6 +910,12 @@ export function speakArabic(
 ): void {
   if (!enabled || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
 
+  // Hard lock: only use Arabic TTS when the text actually contains Arabic script
+  if (!hasArabicScript(arabicText)) {
+    speakIndonesian(arabicText, enabled, rate ?? 0.9);
+    return;
+  }
+
   const reqId = ++speechRequestId;
   const { text: spokenArabic, isShort } = normalizeArabicForSpeech(arabicText);
   if (!spokenArabic) return;
@@ -827,23 +924,61 @@ export function speakArabic(
 
   const speakWithVoices = (voices: SpeechSynthesisVoice[]) => {
     try {
-      if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+      clearPendingSpeakTimer();
+      const wasActive = window.speechSynthesis.speaking || window.speechSynthesis.pending;
+      const switchedLang = lastSpokenLang !== null && lastSpokenLang !== 'ar';
+      if (wasActive || switchedLang) {
         window.speechSynthesis.cancel();
       }
+      if (window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
       const arVoice = pickBestArabicVoice(voices);
-      // Keep Iqro strictly in Arabic unless caller explicitly opts into Latin fallback
-      if (!arVoice && voices.length > 0 && allowLatinFallback && fallbackLatin) {
-        speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.82);
+      // Hard lock: never send Arabic script to an English or Indonesian voice
+      if (voices.length > 0 && !arVoice) {
+        if (allowLatinFallback && fallbackLatin) {
+          speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.82);
+        }
         return;
       }
       const utterance = new SpeechSynthesisUtterance(spokenArabic);
-      utterance.lang = arVoice?.lang ?? 'ar-SA';
+      utterance.lang = arVoice ? normalizeLangTag(arVoice.lang) || 'ar-SA' : 'ar-SA';
       utterance.rate = targetRate;
       utterance.pitch = 1.04;
       if (arVoice) {
         utterance.voice = arVoice;
       }
-      window.speechSynthesis.speak(utterance);
+      lastSpokenLang = 'ar';
+      // Retain a module-level ref so mobile Chrome/Safari don't GC the utterance mid-playback
+      activeUtterance = utterance;
+      utterance.onend = () => {
+        if (activeUtterance === utterance) activeUtterance = null;
+      };
+      utterance.onerror = () => {
+        if (activeUtterance === utterance) activeUtterance = null;
+        if (allowLatinFallback && fallbackLatin) {
+          speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.82);
+        }
+      };
+      const launch = () => {
+        if (reqId !== speechRequestId) return;
+        try {
+          if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+          window.speechSynthesis.speak(utterance);
+        } catch {
+          if (allowLatinFallback && fallbackLatin) {
+            speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.82);
+          }
+        }
+      };
+      if (wasActive || switchedLang) {
+        pendingSpeakTimer = window.setTimeout(() => {
+          pendingSpeakTimer = null;
+          launch();
+        }, switchedLang ? 90 : 55);
+      } else {
+        launch();
+      }
     } catch {
       if (allowLatinFallback && fallbackLatin) {
         speakIndonesian(cleanFallbackForIndonesian(fallbackLatin), enabled, 0.82);
@@ -871,6 +1006,8 @@ export function speakArabic(
 
 export function stopSpeech(): void {
   speechRequestId += 1;
+  clearPendingSpeakTimer();
+  activeUtterance = null;
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
       window.speechSynthesis.cancel();

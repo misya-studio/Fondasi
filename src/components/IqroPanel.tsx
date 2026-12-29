@@ -39,7 +39,7 @@ import {
   REVIEW_PASS_ACCURACY,
 } from '../utils/progression';
 import { triggerHaptic } from '../utils/haptics';
-import { playClickSound, speakArabic } from '../utils/sound';
+import { hasArabicVoice, playClickSound, speakArabic } from '../utils/sound';
 import { PathConnector } from './PathConnector';
 import { SafeImage } from './SafeImage';
 
@@ -90,9 +90,26 @@ export function IqroPanel({
   const [harakat, setHarakat] = useState<HarakatMode>('fathah');
   const [activeLetter, setActiveLetter] = useState<HijaiyahEntry>(HIJAIYAH_LETTERS[0]);
   const [speakingLetterId, setSpeakingLetterId] = useState<string | null>(null);
+  const [missingArVoice, setMissingArVoice] = useState(false);
   const speakPulseTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const checkVoices = () => {
+        const voices = window.speechSynthesis.getVoices();
+        if (voices.length > 0) {
+          setMissingArVoice(!hasArabicVoice());
+        }
+      };
+      checkVoices();
+      window.speechSynthesis.addEventListener?.('voiceschanged', checkVoices);
+      return () => {
+        window.speechSynthesis.removeEventListener?.('voiceschanged', checkVoices);
+        if (speakPulseTimerRef.current !== null) {
+          window.clearTimeout(speakPulseTimerRef.current);
+        }
+      };
+    }
     return () => {
       if (speakPulseTimerRef.current !== null) {
         window.clearTimeout(speakPulseTimerRef.current);
@@ -816,6 +833,12 @@ export function IqroPanel({
               ))}
             </div>
           </section>
+
+          {missingArVoice && (
+            <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+              Suara Arab belum terpasang di perangkat ini. Aktifkan paket Bahasa Arab di pengaturan Text-to-Speech perangkat agar suara huruf hijaiyah terdengar.
+            </p>
+          )}
 
           {/* Harakat Switcher */}
           <div className="flex items-center justify-between gap-2 flex-wrap">

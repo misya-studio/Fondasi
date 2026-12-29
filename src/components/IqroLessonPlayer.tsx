@@ -16,6 +16,7 @@ import { APP_IMAGES } from '../data/assets';
 import { IqroLessonNode, IqroQuestion } from '../data/iqroCurriculum';
 import { triggerHaptic } from '../utils/haptics';
 import {
+  hasArabicVoice,
   playClickSound,
   playCorrectSound,
   playFanfare,
@@ -74,6 +75,22 @@ export function IqroLessonPlayer({
   const [correctCount, setCorrectCount] = useState(0);
   const [wrongCount, setWrongCount] = useState(0);
   const [finished, setFinished] = useState(false);
+  const [missingArVoice, setMissingArVoice] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const checkVoices = () => {
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length > 0) {
+        setMissingArVoice(!hasArabicVoice());
+      }
+    };
+    checkVoices();
+    window.speechSynthesis.addEventListener?.('voiceschanged', checkVoices);
+    return () => {
+      window.speechSynthesis.removeEventListener?.('voiceschanged', checkVoices);
+    };
+  }, []);
 
   const rawQ: IqroQuestion | undefined = lesson.questions[index];
   const currentQ = useMemo<IqroQuestion | undefined>(() => {
@@ -392,7 +409,7 @@ export function IqroLessonPlayer({
             <button
               type="button"
               onClick={() => {
-                playClickSound(soundEnabled);
+                triggerHaptic('tap', soundEnabled);
                 playQuestionAudio(currentQ, true);
               }}
               className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-emerald-100 hover:bg-emerald-200 border-b-2 sm:border-b-4 border-emerald-300 text-emerald-800 flex items-center justify-center shrink-0 btn-tactile cursor-pointer"
@@ -410,6 +427,12 @@ export function IqroLessonPlayer({
               </h1>
             </div>
           </div>
+
+          {missingArVoice && currentQ.type !== 'pick_arabic' && (
+            <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5">
+              Suara Arab belum terpasang di perangkat ini. Aktifkan paket Bahasa Arab di pengaturan Text-to-Speech perangkat agar suara terdengar.
+            </p>
+          )}
 
           {/* Arabic / Clue Card */}
           {(currentQ.type === 'pick_latin' || currentQ.type === 'identify_rule') && (
@@ -450,7 +473,7 @@ export function IqroLessonPlayer({
               <button
                 type="button"
                 onClick={() => {
-                  playClickSound(soundEnabled);
+                  triggerHaptic('tap', soundEnabled);
                   playQuestionAudio(currentQ, true);
                 }}
                 className="inline-flex items-center gap-1.5 mt-0.5 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[11px] sm:text-xs font-bold text-emerald-700 cursor-pointer"
@@ -458,6 +481,11 @@ export function IqroLessonPlayer({
                 <Volume2 className="w-3.5 h-3.5" />
                 Putar suara Arab
               </button>
+              {missingArVoice && (
+                <p className="text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-1.5 mt-2">
+                  Suara Arab belum terpasang di perangkat ini. Aktifkan paket Bahasa Arab di pengaturan Text-to-Speech perangkat agar suara terdengar.
+                </p>
+              )}
             </div>
           )}
 
